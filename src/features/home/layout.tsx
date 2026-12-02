@@ -22,7 +22,7 @@ export default function HomeLayout() {
         </View>
         <Text style={styles.title}>Ana sayfa</Text>
         <Text style={styles.subtitle}>Tüketici haklarınız için ihtiyacınız olan her şey burada.</Text>
-        <NewCaseButton onPress={() => router.push('/case-operations')} />
+        <NewCaseButton onPress={() => router.push('/chat')} />
       </View>
     </SafeAreaView>
   );

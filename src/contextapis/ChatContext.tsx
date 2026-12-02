@@ -1,0 +1,242 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import { ENDPOINTS } from '@/constants/ApiConfig';
+import { apiClient, type ApiResponse } from '@/services/ApiClient';
+
+export type Chat = {
+  id: string;
+  user_id: string | null;
+  title: string;
+  summary: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  chat_id: string;
+  role: string;
+  content: string;
+  created_at: string;
+  sequence: number;
+};
+
+export type ChatMetrics = {
+  provider: string;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  latency_ms: number;
+  status: string;
+  error_type: string;
+  attempts_count: number;
+};
+
+export type SendMessageResponse = {
+  success: true;
+  response: string;
+  summary: string;
+  metrics: ChatMetrics;
+  chat_id: string;
+};
+
+export type ChatProvider = {
+  provider: string;
+  total_keys: number;
+  active_key_index: number;
+  available_models: string[];
+  is_available: boolean;
+};
+
+export type ChatProvidersResponse = {
+  active_provider: string;
+  providers: ChatProvider[];
+};
+
+type ChatContextValue = {
+  chats: Chat[];
+  messagesByChatId: Record<string, ChatMessage[]>;
+  providers: ChatProvidersResponse | null;
+  fetchChats: () => Promise<Chat[]>;
+  sendMessage: (message: string, chatId?: string) => Promise<SendMessageResponse>;
+  fetchMessages: (chatId: string) => Promise<ChatMessage[]>;
+  deleteChat: (chatId: string) => Promise<void>;
+  fetchProviders: () => Promise<ChatProvidersResponse>;
+};
+
+const ChatContext = createContext<ChatContextValue | undefined>(undefined);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function readSuccessfulPayload<T extends { success: boolean }>(
+  result: ApiResponse,
+  operation: string,
+): T {
+  if (!result.ok) {
+    throw new Error(`${operation} failed (HTTP ${result.status}).`);
+  }
+
+  if (!isRecord(result.data) || result.data.success !== true) {
+    throw new Error(`${operation} returned an unsuccessful response.`);
+  }
+
+  return result.data as T;
+}
+
+function ensureHttpSuccess(result: ApiResponse, operation: string): void {
+  if (!result.ok) {
+    throw new Error(`${operation} failed (HTTP ${result.status}).`);
+  }
+}
+
+export function ChatContextProvider({ children }: { children: ReactNode }) {
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [messagesByChatId, setMessagesByChatId] = useState<Record<string, ChatMessage[]>>({});
+  const [providers, setProviders] = useState<ChatProvidersResponse | null>(null);
+
+  const fetchChats = useCallback(async () => {
+    try {
+      const result = await apiClient.get(ENDPOINTS.chats);
+      const payload = readSuccessfulPayload<{ success: boolean; count: number; chats: Chat[] }>(
+        result,
+        'Fetching chats',
+      );
+      if (!Array.isArray(payload.chats)) {
+        throw new Error('Fetching chats returned an invalid response.');
+      }
+      setChats(payload.chats);
+      console.log('[ChatContext] Chats fetched:', payload.count);
+      return payload.chats;
+    } catch (error) {
+      console.error('[ChatContext] Failed to fetch chats.', error);
+      throw error;
+    }
+  }, []);
+
+  const fetchMessages = useCallback(async (chatId: string) => {
+    try {
+      const result = await apiClient.get(ENDPOINTS.messages(encodeURIComponent(chatId)));
+      const payload = readSuccessfulPayload<{
+        success: boolean;
+        chat_id: string;
+        count: number;
+        messages: ChatMessage[];
+      }>(result, 'Fetching chat messages');
+      if (!Array.isArray(payload.messages)) {
+        throw new Error('Fetching chat messages returned an invalid response.');
+      }
+      setMessagesByChatId((current) => ({
+        ...current,
+        [payload.chat_id]: payload.messages,
+      }));
+      console.log('[ChatContext] Messages fetched:', {
+        chatId: payload.chat_id,
+        count: payload.count,
+      });
+      return payload.messages;
+    } catch (error) {
+      console.error('[ChatContext] Failed to fetch chat messages.', error);
+      throw error;
+    }
+  }, []);
+
+  const sendMessage = useCallback(
+    async (message: string, chatId?: string) => {
+      try {
+        const body: { message: string; chat_id?: string } = { message };
+        if (chatId !== undefined) {
+          body.chat_id = chatId;
+        }
+
+        const result = await apiClient.post(ENDPOINTS.sendMessage, body);
+        const payload = readSuccessfulPayload<SendMessageResponse>(result, 'Sending chat message');
+
+        console.log('[ChatContext] Message sent:', { chatId: payload.chat_id });
+        void fetchChats().catch(() => undefined);
+        return payload;
+      } catch (error) {
+        console.error('[ChatContext] Failed to send chat message.', error);
+        throw error;
+      }
+    },
+    [fetchChats],
+  );
+
+  const deleteChat = useCallback(async (chatId: string) => {
+    try {
+      const result = await apiClient.delete(ENDPOINTS.deleteChat(encodeURIComponent(chatId)));
+      ensureHttpSuccess(result, 'Deleting chat');
+      setChats((current) => current.filter((chat) => chat.id !== chatId));
+      setMessagesByChatId((current) => {
+        const remainingMessages = { ...current };
+        delete remainingMessages[chatId];
+        return remainingMessages;
+      });
+      console.log('[ChatContext] Chat deleted:', { chatId });
+    } catch (error) {
+      console.error('[ChatContext] Failed to delete chat.', error);
+      throw error;
+    }
+  }, []);
+
+  const fetchProviders = useCallback(async () => {
+    try {
+      const result = await apiClient.get(ENDPOINTS.providers);
+      ensureHttpSuccess(result, 'Fetching chat providers');
+      if (!isRecord(result.data) || !Array.isArray(result.data.providers)) {
+        throw new Error('Fetching chat providers returned an invalid response.');
+      }
+
+      const payload = result.data as ChatProvidersResponse;
+      setProviders(payload);
+      console.log('[ChatContext] Providers fetched:', {
+        activeProvider: payload.active_provider,
+        count: payload.providers.length,
+      });
+      return payload;
+    } catch (error) {
+      console.error('[ChatContext] Failed to fetch chat providers.', error);
+      throw error;
+    }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve()
+      .then(fetchChats)
+      .catch(() => undefined);
+  }, [fetchChats]);
+
+  return (
+    <ChatContext.Provider
+      value={{
+        chats,
+        messagesByChatId,
+        providers,
+        fetchChats,
+        sendMessage,
+        fetchMessages,
+        deleteChat,
+        fetchProviders,
+      }}>
+      {children}
+    </ChatContext.Provider>
+  );
+}
+
+export function useChat() {
+  const context = useContext(ChatContext);
+  if (!context) {
+    throw new Error('useChat must be used within a ChatContextProvider.');
+  }
+  return context;
+}

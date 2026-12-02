@@ -1,5 +1,10 @@
 export const BASE_URL = 'https://entegre-proje-backend.onrender.com/api/v1'
 
 export const ENDPOINTS = {
-    barcode : "/products/analyze"
+    barcode : "/products/analyze",
+    chats : "/chat/chats",
+    sendMessage : "/chat/message",
+    messages : (chat_id:string) => `/chat/chats/${chat_id}/messages`,
+    deleteChat : (chat_id:string) => `/chat/chats/${chat_id}`,
+    providers : "/chat/providers"
 }

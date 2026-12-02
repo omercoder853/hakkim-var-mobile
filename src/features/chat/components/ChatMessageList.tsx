@@ -1,0 +1,261 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import { Colors } from '@/constants/colors';
+import type { ChatMessage } from '@/contextapis/ChatContext';
+
+export type PendingExchange = {
+  key: string;
+  chatId: string | null;
+  userMessage: string;
+  assistantResponse?: string;
+  createdAt: string;
+};
+
+type ChatMessageListProps = {
+  messages: ChatMessage[];
+  pendingExchanges: PendingExchange[];
+  isNewChat: boolean;
+  isLoading: boolean;
+};
+
+function formatMessageTime(date: string) {
+  const parsedDate = new Date(date);
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '';
+  }
+  return parsedDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function MessageBubble({
+  role,
+  content,
+  createdAt,
+}: {
+  role: string;
+  content: string;
+  createdAt: string;
+}) {
+  const isUser = role === 'user';
+  return (
+    <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
+      {!isUser ? (
+        <View style={styles.assistantMark}>
+          <Ionicons name="sparkles" size={14} color={Colors.active} />
+        </View>
+      ) : null}
+      <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
+        <Text style={[styles.messageText, isUser && styles.userMessageText]}>{content}</Text>
+        <Text style={[styles.messageTime, isUser && styles.userMessageTime]}>
+          {formatMessageTime(createdAt)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+export default function ChatMessageList({
+  messages,
+  pendingExchanges,
+  isNewChat,
+  isLoading,
+}: ChatMessageListProps) {
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const sortedMessages = useMemo(
+    () => [...messages].sort((first, second) => first.sequence - second.sequence),
+    [messages],
+  );
+
+  useEffect(() => {
+    if (sortedMessages.length || pendingExchanges.length) {
+      listRef.current?.scrollToEnd({ animated: true });
+    }
+  }, [pendingExchanges.length, sortedMessages.length]);
+
+  return (
+    <FlatList
+      ref={listRef}
+      data={sortedMessages}
+      keyExtractor={(message) => message.id}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.content}
+      onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+      ListEmptyComponent={
+        pendingExchanges.length ? (
+          <View />
+        ) : (
+          <View style={styles.emptyState}>
+            {isLoading ? (
+              <ActivityIndicator size="small" color={Colors.active} />
+            ) : (
+              <View style={styles.welcomeMark}>
+                <Ionicons name="sparkles" size={22} color={Colors.active} />
+              </View>
+            )}
+            <Text style={styles.welcomeTitle}>
+              {isLoading
+                ? 'Sohbet yükleniyor...'
+                : isNewChat
+                  ? 'Size nasıl yardımcı olabilirim?'
+                  : 'Bu sohbette henüz mesaj yok.'}
+            </Text>
+            {!isLoading && isNewChat ? (
+              <Text style={styles.welcomeSubtitle}>
+                Tüketici haklarınızla ilgili sorunuzu yazın, birlikte inceleyelim.
+              </Text>
+            ) : null}
+          </View>
+        )
+      }
+      renderItem={({ item }) => (
+        <MessageBubble role={item.role} content={item.content} createdAt={item.created_at} />
+      )}
+      ListFooterComponent={
+        pendingExchanges.length ? (
+          <View style={styles.pendingContainer}>
+            {pendingExchanges.map((exchange) => (
+              <View key={exchange.key}>
+                <MessageBubble
+                  role="user"
+                  content={exchange.userMessage}
+                  createdAt={exchange.createdAt}
+                />
+                {exchange.assistantResponse ? (
+                  <MessageBubble
+                    role="assistant"
+                    content={exchange.assistantResponse}
+                    createdAt={exchange.createdAt}
+                  />
+                ) : (
+                  <View style={styles.thinkingRow}>
+                    <View style={styles.assistantMark}>
+                      <Ionicons name="sparkles" size={14} color={Colors.active} />
+                    </View>
+                    <ActivityIndicator size="small" color={Colors.active} />
+                    <Text style={styles.thinkingText}>Yanıt hazırlanıyor</Text>
+                  </View>
+                )}
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View />
+        )
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 20,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 520,
+    paddingHorizontal: 20,
+    paddingVertical: 60,
+  },
+  welcomeMark: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 18,
+    backgroundColor: Colors.surface,
+  },
+  welcomeTitle: {
+    color: Colors.text,
+    fontSize: 22,
+    lineHeight: 30,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    textAlign: 'center',
+  },
+  welcomeSubtitle: {
+    maxWidth: 360,
+    marginTop: 9,
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+  },
+  messageRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 9,
+    marginBottom: 18,
+  },
+  userMessageRow: {
+    justifyContent: 'flex-end',
+  },
+  assistantMark: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 3,
+    borderRadius: 10,
+    backgroundColor: Colors.softSurface,
+  },
+  messageBubble: {
+    maxWidth: '84%',
+    minWidth: 74,
+    paddingHorizontal: 15,
+    paddingTop: 12,
+    paddingBottom: 8,
+    borderRadius: 19,
+  },
+  assistantBubble: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderBottomLeftRadius: 6,
+    backgroundColor: Colors.surface,
+  },
+  userBubble: {
+    borderBottomRightRadius: 6,
+    backgroundColor: Colors.active,
+  },
+  messageText: {
+    color: Colors.text,
+    fontSize: 15,
+    lineHeight: 23,
+  },
+  userMessageText: {
+    color: Colors.background,
+  },
+  messageTime: {
+    alignSelf: 'flex-end',
+    marginTop: 5,
+    color: Colors.secondaryText,
+    fontSize: 10,
+  },
+  userMessageTime: {
+    color: 'rgba(255, 252, 247, 0.72)',
+  },
+  pendingContainer: {
+    paddingBottom: 2,
+  },
+  thinkingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    marginBottom: 18,
+  },
+  thinkingText: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+  },
+});
