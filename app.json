@@ -35,6 +35,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Sohbette paylaşmak için galerinizden resim seçin.",
+          "cameraPermission": "Sohbette paylaşmak için fotoğraf çekin.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFCF7",

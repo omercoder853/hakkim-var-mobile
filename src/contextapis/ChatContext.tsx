@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { File } from 'expo-file-system';
 
 import { ENDPOINTS } from '@/constants/ApiConfig';
 import { apiClient, type ApiResponse } from '@/services/ApiClient';
@@ -26,6 +27,31 @@ export type ChatMessage = {
   content: string;
   created_at: string;
   sequence: number;
+  attachments: ChatAttachment[];
+};
+
+export type ChatAttachment = {
+  id: string;
+  message_id: string;
+  type: 'image';
+  url: string;
+  mime_type: string;
+  file_name: string;
+  file_size: number;
+  created_at: string;
+  analysis?: {
+    id: string;
+    model: string;
+    result: Record<string, unknown>;
+    created_at: string;
+  };
+};
+
+export type ChatImageInput = {
+  uri: string;
+  fileName: string;
+  mimeType: string;
+  fileSize?: number;
 };
 
 export type ChatMetrics = {
@@ -66,7 +92,11 @@ type ChatContextValue = {
   messagesByChatId: Record<string, ChatMessage[]>;
   providers: ChatProvidersResponse | null;
   fetchChats: () => Promise<Chat[]>;
-  sendMessage: (message: string, chatId?: string) => Promise<SendMessageResponse>;
+  sendMessage: (
+    message: string,
+    chatId?: string,
+    image?: ChatImageInput,
+  ) => Promise<SendMessageResponse>;
   fetchMessages: (chatId: string) => Promise<ChatMessage[]>;
   deleteChat: (chatId: string) => Promise<void>;
   fetchProviders: () => Promise<ChatProvidersResponse>;
@@ -83,7 +113,8 @@ function readSuccessfulPayload<T extends { success: boolean }>(
   operation: string,
 ): T {
   if (!result.ok) {
-    throw new Error(`${operation} failed (HTTP ${result.status}).`);
+    const reason = result.error ? `: ${result.error}` : '';
+    throw new Error(`${operation} failed (HTTP ${result.status})${reason}.`);
   }
 
   if (!isRecord(result.data) || result.data.success !== true) {
@@ -95,7 +126,8 @@ function readSuccessfulPayload<T extends { success: boolean }>(
 
 function ensureHttpSuccess(result: ApiResponse, operation: string): void {
   if (!result.ok) {
-    throw new Error(`${operation} failed (HTTP ${result.status}).`);
+    const reason = result.error ? `: ${result.error}` : '';
+    throw new Error(`${operation} failed (HTTP ${result.status})${reason}.`);
   }
 }
 
@@ -151,14 +183,34 @@ export function ChatContextProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendMessage = useCallback(
-    async (message: string, chatId?: string) => {
+    async (message: string, chatId?: string, image?: ChatImageInput) => {
       try {
-        const body: { message: string; chat_id?: string } = { message };
-        if (chatId !== undefined) {
-          body.chat_id = chatId;
+        let result: ApiResponse;
+        if (image) {
+          const body = new FormData();
+          body.append('message', message);
+          if (chatId !== undefined) {
+            body.append('chat_id', chatId);
+          }
+          if (image.uri.startsWith('data:')) {
+            const imageResponse = await fetch(image.uri);
+            if (!imageResponse.ok) {
+              throw new Error('Unable to read the selected image.');
+            }
+            body.append('image', await imageResponse.blob(), image.fileName);
+          } else {
+            // Expo's fetch serializes File bytes; it rejects React Native's { uri } FormData parts.
+            body.append('image', new File(image.uri));
+          }
+          result = await apiClient.postMultipart(ENDPOINTS.sendMessage, body);
+        } else {
+          const body: { message: string; chat_id?: string } = { message };
+          if (chatId !== undefined) {
+            body.chat_id = chatId;
+          }
+          result = await apiClient.post(ENDPOINTS.sendMessage, body);
         }
 
-        const result = await apiClient.post(ENDPOINTS.sendMessage, body);
         const payload = readSuccessfulPayload<SendMessageResponse>(result, 'Sending chat message');
 
         console.log('[ChatContext] Message sent:', { chatId: payload.chat_id });

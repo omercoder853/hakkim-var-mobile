@@ -1,15 +1,25 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Colors } from '@/constants/colors';
-import type { ChatMessage } from '@/contextapis/ChatContext';
+import type { ChatAttachment, ChatImageInput, ChatMessage } from '@/contextapis/ChatContext';
 
 export type PendingExchange = {
   key: string;
   chatId: string | null;
   userMessage: string;
   assistantResponse?: string;
+  image?: ChatImageInput;
   createdAt: string;
 };
 
@@ -32,12 +42,25 @@ function MessageBubble({
   role,
   content,
   createdAt,
+  attachments = [],
+  pendingImageUri,
+  onPressImage,
 }: {
   role: string;
   content: string;
   createdAt: string;
+  attachments?: ChatAttachment[];
+  pendingImageUri?: string;
+  onPressImage: (uri: string) => void;
 }) {
   const isUser = role === 'user';
+  const imageUris = attachments
+    .filter((attachment) => attachment.type === 'image')
+    .map((attachment) => attachment.url);
+  if (pendingImageUri) {
+    imageUris.push(pendingImageUri);
+  }
+
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
       {!isUser ? (
@@ -46,7 +69,18 @@ function MessageBubble({
         </View>
       ) : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-        <Text style={[styles.messageText, isUser && styles.userMessageText]}>{content}</Text>
+        {imageUris.map((uri, index) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Resmi tam boyutta görüntüle"
+            key={`${uri}-${index}`}
+            onPress={() => onPressImage(uri)}>
+            <Image source={{ uri }} resizeMode="cover" style={styles.messageImage} />
+          </Pressable>
+        ))}
+        {content ? (
+          <Text style={[styles.messageText, isUser && styles.userMessageText]}>{content}</Text>
+        ) : null}
         <Text style={[styles.messageTime, isUser && styles.userMessageTime]}>
           {formatMessageTime(createdAt)}
         </Text>
@@ -62,6 +96,7 @@ export default function ChatMessageList({
   isLoading,
 }: ChatMessageListProps) {
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const [imageToPreview, setImageToPreview] = useState<string | null>(null);
   const sortedMessages = useMemo(
     () => [...messages].sort((first, second) => first.sequence - second.sequence),
     [messages],
@@ -74,76 +109,116 @@ export default function ChatMessageList({
   }, [pendingExchanges.length, sortedMessages.length]);
 
   return (
-    <FlatList
-      ref={listRef}
-      data={sortedMessages}
-      keyExtractor={(message) => message.id}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.content}
-      onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-      ListEmptyComponent={
-        pendingExchanges.length ? (
-          <View />
-        ) : (
-          <View style={styles.emptyState}>
-            {isLoading ? (
-              <ActivityIndicator size="small" color={Colors.active} />
-            ) : (
-              <View style={styles.welcomeMark}>
-                <Ionicons name="sparkles" size={22} color={Colors.active} />
-              </View>
-            )}
-            <Text style={styles.welcomeTitle}>
-              {isLoading
-                ? 'Sohbet yükleniyor...'
-                : isNewChat
-                  ? 'Size nasıl yardımcı olabilirim?'
-                  : 'Bu sohbette henüz mesaj yok.'}
-            </Text>
-            {!isLoading && isNewChat ? (
-              <Text style={styles.welcomeSubtitle}>
-                Tüketici haklarınızla ilgili sorunuzu yazın, birlikte inceleyelim.
+    <>
+      <FlatList
+        ref={listRef}
+        data={sortedMessages}
+        keyExtractor={(message) => message.id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+        ListEmptyComponent={
+          pendingExchanges.length ? (
+            <View />
+          ) : (
+            <View style={styles.emptyState}>
+              {isLoading ? (
+                <ActivityIndicator size="small" color={Colors.active} />
+              ) : (
+                <View style={styles.welcomeMark}>
+                  <Ionicons name="sparkles" size={22} color={Colors.active} />
+                </View>
+              )}
+              <Text style={styles.welcomeTitle}>
+                {isLoading
+                  ? 'Sohbet yükleniyor...'
+                  : isNewChat
+                    ? 'Size nasıl yardımcı olabilirim?'
+                    : 'Bu sohbette henüz mesaj yok.'}
               </Text>
-            ) : null}
-          </View>
-        )
-      }
-      renderItem={({ item }) => (
-        <MessageBubble role={item.role} content={item.content} createdAt={item.created_at} />
-      )}
-      ListFooterComponent={
-        pendingExchanges.length ? (
-          <View style={styles.pendingContainer}>
-            {pendingExchanges.map((exchange) => (
-              <View key={exchange.key}>
-                <MessageBubble
-                  role="user"
-                  content={exchange.userMessage}
-                  createdAt={exchange.createdAt}
-                />
-                {exchange.assistantResponse ? (
+              {!isLoading && isNewChat ? (
+                <Text style={styles.welcomeSubtitle}>
+                  Tüketici haklarınızla ilgili sorunuzu yazın, birlikte inceleyelim.
+                </Text>
+              ) : null}
+            </View>
+          )
+        }
+        renderItem={({ item }) => (
+          <MessageBubble
+            role={item.role}
+            content={item.content}
+            createdAt={item.created_at}
+            attachments={item.attachments}
+            onPressImage={setImageToPreview}
+          />
+        )}
+        ListFooterComponent={
+          pendingExchanges.length ? (
+            <View style={styles.pendingContainer}>
+              {pendingExchanges.map((exchange) => (
+                <View key={exchange.key}>
                   <MessageBubble
-                    role="assistant"
-                    content={exchange.assistantResponse}
+                    role="user"
+                    content={exchange.userMessage}
                     createdAt={exchange.createdAt}
+                    pendingImageUri={exchange.image?.uri}
+                    onPressImage={setImageToPreview}
                   />
-                ) : (
-                  <View style={styles.thinkingRow}>
-                    <View style={styles.assistantMark}>
-                      <Ionicons name="sparkles" size={14} color={Colors.active} />
+                  {exchange.assistantResponse ? (
+                    <MessageBubble
+                      role="assistant"
+                      content={exchange.assistantResponse}
+                      createdAt={exchange.createdAt}
+                      onPressImage={setImageToPreview}
+                    />
+                  ) : (
+                    <View style={styles.thinkingRow}>
+                      <View style={styles.assistantMark}>
+                        <Ionicons name="sparkles" size={14} color={Colors.active} />
+                      </View>
+                      <ActivityIndicator size="small" color={Colors.active} />
+                      <Text style={styles.thinkingText}>Yanıt hazırlanıyor</Text>
                     </View>
-                    <ActivityIndicator size="small" color={Colors.active} />
-                    <Text style={styles.thinkingText}>Yanıt hazırlanıyor</Text>
-                  </View>
-                )}
-              </View>
-            ))}
-          </View>
-        ) : (
-          <View />
-        )
-      }
-    />
+                  )}
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View />
+          )
+        }
+      />
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setImageToPreview(null)}
+        statusBarTranslucent
+        transparent
+        visible={imageToPreview !== null}>
+        <View style={styles.imageOverlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Resim görüntüleyiciyi kapat"
+            onPress={() => setImageToPreview(null)}
+            style={StyleSheet.absoluteFill}
+          />
+          {imageToPreview ? (
+            <Image
+              source={{ uri: imageToPreview }}
+              resizeMode="contain"
+              style={styles.fullImage}
+            />
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Kapat"
+            onPress={() => setImageToPreview(null)}
+            style={styles.closeImageButton}>
+            <Ionicons name="close" size={24} color={Colors.background} />
+          </Pressable>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -233,6 +308,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 23,
   },
+  messageImage: {
+    width: 220,
+    height: 170,
+    marginBottom: 8,
+    borderRadius: 12,
+    backgroundColor: Colors.softSurface,
+  },
   userMessageText: {
     color: Colors.background,
   },
@@ -257,5 +339,26 @@ const styles = StyleSheet.create({
   thinkingText: {
     color: Colors.secondaryText,
     fontSize: 12,
+  },
+  imageOverlay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+  },
+  fullImage: {
+    width: '100%',
+    height: '100%',
+  },
+  closeImageButton: {
+    position: 'absolute',
+    top: 52,
+    right: 20,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
 });

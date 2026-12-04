@@ -1,63 +1,146 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { Colors } from '@/constants/colors';
+import type { ChatImageInput } from '@/contextapis/ChatContext';
 
+export type ImageSource = 'camera' | 'gallery';
 type ChatComposerProps = {
   value: string;
   isSending: boolean;
+  isPickingImage: boolean;
+  selectedImage: ChatImageInput | null;
   onChangeText: (value: string) => void;
   onSend: () => void;
+  onSelectImage: (source: ImageSource) => void;
+  onRemoveImage: () => void;
 };
 
 export default function ChatComposer({
   value,
   isSending,
+  isPickingImage,
+  selectedImage,
   onChangeText,
   onSend,
+  onSelectImage,
+  onRemoveImage,
 }: ChatComposerProps) {
-  const canSend = value.trim().length > 0 && !isSending;
+  const [sourcePickerVisible, setSourcePickerVisible] = useState(false);
+  const canSend = (value.trim().length > 0 || selectedImage !== null) && !isSending;
 
   return (
     <View style={styles.container}>
       <View style={styles.composer}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Dosya ekleme yakında kullanılabilir olacak"
-          disabled
-          style={[styles.attachmentButton, styles.disabled]}>
-          <Ionicons name="attach-outline" size={22} color={Colors.secondaryText} />
-        </Pressable>
-        <TextInput
-          accessibilityLabel="Mesajınızı yazın"
-          multiline
-          maxLength={4000}
-          onChangeText={onChangeText}
-          onSubmitEditing={onSend}
-          placeholder="Mesajınızı yazın..."
-          placeholderTextColor={Colors.inactive}
-          returnKeyType="send"
-          style={styles.input}
-          value={value}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Mesajı gönder"
-          disabled={!canSend}
-          onPress={onSend}
-          style={({ pressed }) => [
-            styles.sendButton,
-            !canSend && styles.sendButtonDisabled,
-            pressed && canSend && styles.pressed,
-          ]}>
-          {isSending ? (
-            <ActivityIndicator size="small" color={Colors.background} />
-          ) : (
-            <Ionicons name="arrow-up" size={21} color={Colors.background} />
-          )}
-        </Pressable>
+        {selectedImage ? (
+          <View style={styles.imagePreview}>
+            <Image source={{ uri: selectedImage.uri }} style={styles.previewImage} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Resmi mesajdan kaldır"
+              onPress={onRemoveImage}
+              style={styles.removeImageButton}>
+              <Ionicons name="close" size={17} color={Colors.background} />
+            </Pressable>
+          </View>
+        ) : null}
+        <View style={styles.inputRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Resim ekle"
+            disabled={isSending || isPickingImage}
+            onPress={() => setSourcePickerVisible(true)}
+            style={({ pressed }) => [styles.attachmentButton, pressed && styles.pressed]}>
+            {isPickingImage ? (
+              <ActivityIndicator size="small" color={Colors.active} />
+            ) : (
+              <Ionicons name="attach-outline" size={22} color={Colors.active} />
+            )}
+          </Pressable>
+          <TextInput
+            accessibilityLabel="Mesajınızı yazın"
+            multiline
+            maxLength={4000}
+            onChangeText={onChangeText}
+            onSubmitEditing={onSend}
+            placeholder="Mesajınızı yazın..."
+            placeholderTextColor={Colors.inactive}
+            returnKeyType="send"
+            style={styles.input}
+            value={value}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mesajı gönder"
+            disabled={!canSend}
+            onPress={onSend}
+            style={({ pressed }) => [
+              styles.sendButton,
+              !canSend && styles.sendButtonDisabled,
+              pressed && canSend && styles.pressed,
+            ]}>
+            {isSending ? (
+              <ActivityIndicator size="small" color={Colors.background} />
+            ) : (
+              <Ionicons name="arrow-up" size={21} color={Colors.background} />
+            )}
+          </Pressable>
+        </View>
       </View>
       <Text style={styles.disclaimer}>Yapay zekâ yanıtlarında hata olabilir. Önemli bilgileri doğrulayın.</Text>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setSourcePickerVisible(false)}
+        transparent
+        visible={sourcePickerVisible}>
+        <View style={styles.sourceOverlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Kapat"
+            onPress={() => setSourcePickerVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.sourceSheet}>
+            <Text style={styles.sourceTitle}>Resim ekle</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setSourcePickerVisible(false);
+                onSelectImage('camera');
+              }}
+              style={styles.sourceOption}>
+              <Ionicons name="camera-outline" size={21} color={Colors.active} />
+              <Text style={styles.sourceOptionText}>Kamerayla fotoğraf çek</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setSourcePickerVisible(false);
+                onSelectImage('gallery');
+              }}
+              style={styles.sourceOption}>
+              <Ionicons name="images-outline" size={21} color={Colors.active} />
+              <Text style={styles.sourceOptionText}>Galeriden seç</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSourcePickerVisible(false)}
+              style={styles.cancelOption}>
+              <Text style={styles.cancelText}>Vazgeç</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -72,12 +155,7 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   composer: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 7,
+    padding: 8,
     borderWidth: 1,
     borderColor: Colors.softBorder,
     borderRadius: 22,
@@ -88,6 +166,12 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 2,
   },
+  inputRow: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+  },
   attachmentButton: {
     width: 40,
     height: 42,
@@ -95,6 +179,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 15,
     backgroundColor: Colors.softSurface,
+  },
+  imagePreview: {
+    alignSelf: 'flex-start',
+    marginBottom: 8,
+  },
+  previewImage: {
+    width: 112,
+    height: 92,
+    borderRadius: 13,
+    backgroundColor: Colors.softSurface,
+  },
+  removeImageButton: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 13,
+    backgroundColor: 'rgba(36, 27, 21, 0.78)',
   },
   input: {
     flex: 1,
@@ -125,10 +230,50 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     textAlign: 'center',
   },
-  disabled: {
-    opacity: 0.65,
-  },
   pressed: {
     opacity: 0.8,
+  },
+  sourceOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: Colors.overlay,
+  },
+  sourceSheet: {
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: Colors.background,
+  },
+  sourceTitle: {
+    marginBottom: 10,
+    color: Colors.text,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  sourceOption: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
+  },
+  sourceOptionText: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  cancelOption: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+  },
+  cancelText: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

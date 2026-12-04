@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useState } from 'react';
 import {
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,12 +15,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import ChatComposer from './components/ChatComposer';
+import ChatComposer, { type ImageSource } from './components/ChatComposer';
 import ChatMessageList, { type PendingExchange } from './components/ChatMessageList';
 import ChatSidebar from './components/ChatSidebar';
 
 import { Colors } from '@/constants/colors';
-import { useChat, type Chat } from '@/contextapis/ChatContext';
+import { useChat, type Chat, type ChatImageInput } from '@/contextapis/ChatContext';
 import { useFeedback } from '@/contextapis/FeedbackContext';
 
 const WIDE_LAYOUT_BREAKPOINT = 860;
@@ -25,6 +28,7 @@ const WIDE_LAYOUT_BREAKPOINT = 860;
 export default function ChatLayout() {
   const { width } = useWindowDimensions();
   const isWideLayout = width >= WIDE_LAYOUT_BREAKPOINT;
+  const drawerWidth = Math.min(width * 0.88, 360);
   const {
     chats,
     messagesByChatId,
@@ -41,10 +45,36 @@ export default function ChatLayout() {
 
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [selectedImage, setSelectedImage] = useState<ChatImageInput | null>(null);
   const [pendingExchanges, setPendingExchanges] = useState<PendingExchange[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [isPickingImage, setIsPickingImage] = useState(false);
   const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
+  const [drawerAnimation] = useState(() => new Animated.Value(-drawerWidth));
+
+  useEffect(() => {
+    if (!drawerMounted) {
+      drawerAnimation.setValue(-drawerWidth);
+      return;
+    }
+
+    const animation = Animated.timing(drawerAnimation, {
+      toValue: sidebarVisible ? 0 : -drawerWidth,
+      duration: sidebarVisible ? 520 : 220,
+      easing: sidebarVisible
+        ? Easing.bezier(0.16, 1, 0.3, 1)
+        : Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (finished && !sidebarVisible) {
+        setDrawerMounted(false);
+      }
+    });
+    return () => animation.stop();
+  }, [drawerAnimation, drawerMounted, drawerWidth, sidebarVisible]);
 
   const activeChat = chats.find((chat) => chat.id === activeChatId);
   const activeMessages = activeChatId ? messagesByChatId[activeChatId] ?? [] : [];
@@ -58,6 +88,7 @@ export default function ChatLayout() {
     }
     setActiveChatId(null);
     setDraft('');
+    setSelectedImage(null);
     setSidebarVisible(false);
   };
 
@@ -67,6 +98,7 @@ export default function ChatLayout() {
     }
     setActiveChatId(chat.id);
     setDraft('');
+    setSelectedImage(null);
     setSidebarVisible(false);
     setLoadingChatId(chat.id);
 
@@ -91,6 +123,7 @@ export default function ChatLayout() {
         if (activeChatId === chat.id) {
           setActiveChatId(null);
           setDraft('');
+          setSelectedImage(null);
         }
         showToast('Sohbet silindi', 'Sohbet geçmişiniz kaldırıldı.', 'success');
       } catch {
@@ -105,9 +138,57 @@ export default function ChatLayout() {
     ]);
   };
 
+  const pickImage = async (source: ImageSource) => {
+    if (isSending || isPickingImage) {
+      return;
+    }
+
+    setIsPickingImage(true);
+    try {
+      const permission =
+        source === 'camera'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        showToast(
+          'İzin gerekli',
+          source === 'camera'
+            ? 'Fotoğraf çekmek için kamera izni vermeniz gerekiyor.'
+            : 'Resim seçmek için galeri izni vermeniz gerekiyor.',
+          'warning',
+        );
+        return;
+      }
+
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              quality: 0.85,
+            });
+      if (result.canceled || !result.assets[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      setSelectedImage({
+        uri: asset.uri,
+        fileName: asset.fileName ?? `chat-image-${Date.now()}.jpg`,
+        mimeType: asset.mimeType ?? 'image/jpeg',
+        fileSize: asset.fileSize,
+      });
+    } catch {
+      showToast('Resim açılamadı', 'Lütfen tekrar deneyin.', 'danger');
+    } finally {
+      setIsPickingImage(false);
+    }
+  };
+
   const handleSend = async () => {
     const message = draft.trim();
-    if (!message || isSending) {
+    const image = selectedImage ?? undefined;
+    if ((!message && !image) || isSending) {
       return;
     }
 
@@ -118,11 +199,12 @@ export default function ChatLayout() {
     setIsSending(true);
     setPendingExchanges((current) => [
       ...current,
-      { key: exchangeKey, chatId: requestedChatId, userMessage: message, createdAt },
+      { key: exchangeKey, chatId: requestedChatId, userMessage: message, image, createdAt },
     ]);
 
     try {
-      const response = await sendMessage(message, requestedChatId ?? undefined);
+      const response = await sendMessage(message, requestedChatId ?? undefined, image);
+      setSelectedImage(null);
       setActiveChatId(response.chat_id);
       setPendingExchanges((current) =>
         current.map((exchange) =>
@@ -187,7 +269,11 @@ export default function ChatLayout() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Sohbet geçmişini aç"
-                onPress={() => setSidebarVisible(true)}
+                onPress={() => {
+                  drawerAnimation.setValue(-drawerWidth);
+                  setDrawerMounted(true);
+                  setSidebarVisible(true);
+                }}
                 style={styles.headerIconButton}>
                 <Ionicons name="menu-outline" size={23} color={Colors.active} />
               </Pressable>
@@ -227,7 +313,13 @@ export default function ChatLayout() {
           <ChatComposer
             value={draft}
             isSending={isSending}
+            isPickingImage={isPickingImage}
+            selectedImage={selectedImage}
             onChangeText={setDraft}
+            onSelectImage={(source) => {
+              void pickImage(source);
+            }}
+            onRemoveImage={() => setSelectedImage(null)}
             onSend={() => {
               void handleSend();
             }}
@@ -236,27 +328,38 @@ export default function ChatLayout() {
       </KeyboardAvoidingView>
 
       <Modal
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setSidebarVisible(false)}
         statusBarTranslucent
         transparent
-        visible={!isWideLayout && sidebarVisible}>
-        <View style={styles.drawerOverlay}>
+        visible={!isWideLayout && drawerMounted}>
+        <Animated.View
+          style={[
+            styles.drawerOverlay,
+            {
+              opacity: drawerAnimation.interpolate({
+                inputRange: [-drawerWidth, 0],
+                outputRange: [0, 1],
+                extrapolate: 'clamp',
+              }),
+            },
+          ]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Kenar çubuğunu kapat"
             onPress={() => setSidebarVisible(false)}
             style={StyleSheet.absoluteFill}
           />
-          <SafeAreaView
-            edges={['top', 'bottom']}
-            style={[styles.drawerPanel, { width: Math.min(width * 0.88, 360) }]}>
-            <ChatSidebar
-              {...sidebarProps}
-              onClose={() => setSidebarVisible(false)}
-            />
-          </SafeAreaView>
-        </View>
+          <Animated.View
+            style={[
+              styles.drawerPanel,
+              { width: drawerWidth, transform: [{ translateX: drawerAnimation }] },
+            ]}>
+            <SafeAreaView edges={['top', 'bottom']} style={styles.drawerSafeArea}>
+              <ChatSidebar {...sidebarProps} onClose={() => setSidebarVisible(false)} />
+            </SafeAreaView>
+          </Animated.View>
+        </Animated.View>
       </Modal>
     </SafeAreaView>
   );
@@ -331,5 +434,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 14,
     elevation: 12,
+  },
+  drawerSafeArea: {
+    flex: 1,
   },
 });
