@@ -17,6 +17,14 @@ export const Colors = {
   healthScoreBackground: '#F6E8C9',
   healthScoreBadgeBackground: '#EFD59E',
   healthScoreText: '#8A5A1F',
+  nutriScore: {
+    A: { background: '#E7F2E8', accent: '#3E7C47', badge: '#3E7C47', badgeText: '#FFFFFF' },
+    B: { background: '#EDF3DF', accent: '#63823B', badge: '#63823B', badgeText: '#FFFFFF' },
+    C: { background: '#FFF3D6', accent: '#98701F', badge: '#E3B341', badgeText: '#4A3811' },
+    D: { background: '#FBE8D8', accent: '#A85F27', badge: '#D9823B', badgeText: '#FFFFFF' },
+    E: { background: '#F7E2DE', accent: '#A64E43', badge: '#B84C43', badgeText: '#FFFFFF' },
+  },
+  novaGroup: { background: '#F7E2DE', accent: '#A64E43', badge: '#B84C43', badgeText: '#FFFFFF' },
   scannerError: '#A64E43',
   scannerSuccess: '#DFECE3',
   modules: {

@@ -1,15 +1,51 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
 import { parseProductAnalysisResponse } from '@/features/product-analysis/types';
 
+type ProductImage = { label: string; uri: string };
+type NutriScoreGrade = keyof typeof Colors.nutriScore;
+
+function getNutriScoreColors(grade?: string) {
+  if (grade && Object.prototype.hasOwnProperty.call(Colors.nutriScore, grade)) {
+    return Colors.nutriScore[grade as NutriScoreGrade];
+  }
+  return null;
+}
+
+function formatAmount(value: number, unit: string) {
+  return `${value} ${unit}`;
+}
+
+function getAdditiveLabel(additive: unknown) {
+  if (typeof additive === 'string') {
+    return additive;
+  }
+  if (typeof additive === 'object' && additive !== null && 'name' in additive) {
+    const name = additive.name;
+    if (typeof name === 'string') {
+      return name;
+    }
+  }
+  return null;
+}
+
 export default function ProductAnalysisResultScreen() {
   const { result: serializedResult } = useLocalSearchParams<{ result?: string }>();
   const result = parseProductAnalysisResponse(serializedResult);
+  const [selectedImage, setSelectedImage] = useState<ProductImage | null>(null);
 
   if (!result) {
     return (
@@ -32,11 +68,34 @@ export default function ProductAnalysisResultScreen() {
   }
 
   const { data } = result;
+  const frontImageUrl = data.images?.front_url;
   const grade = data.health_scores?.nutriscore_grade?.trim().toUpperCase();
-  const detailImages = [
-    { key: 'ingredients', label: 'İçindekiler', uri: data.images?.ingredients_url },
-    { key: 'nutrition', label: 'Besin değerleri', uri: data.images?.nutrition_url },
-  ].filter((image): image is { key: string; label: string; uri: string } => Boolean(image.uri));
+  const scoreColors = getNutriScoreColors(grade);
+  const detailImages: ProductImage[] = [
+    { label: 'İçindekiler', uri: data.images?.ingredients_url ?? '' },
+    { label: 'Besin değerleri', uri: data.images?.nutrition_url ?? '' },
+  ].filter((image) => Boolean(image.uri));
+  const nutrition = data.nutrition;
+  const nutritionRows = [
+    { label: 'Enerji', value: nutrition?.energy_kcal_100g, unit: 'kcal / 100 g' },
+    { label: 'Şeker', value: nutrition?.sugars_100g, unit: 'g / 100 g' },
+    { label: 'İlave şeker', value: nutrition?.added_sugars_100g, unit: 'g / 100 g' },
+    { label: 'Porsiyonda ilave şeker', value: nutrition?.added_sugars_serving, unit: 'g' },
+  ].filter((row): row is { label: string; value: number; unit: string } =>
+    typeof row.value === 'number',
+  );
+  const labelSugar = nutrition?.label_values?.sugars;
+  if (
+    typeof labelSugar?.value === 'number' &&
+    typeof nutrition?.sugars_100g !== 'number'
+  ) {
+    nutritionRows.push({
+      label: 'Şeker',
+      value: labelSugar.value,
+      unit: labelSugar.unit || `g / ${nutrition?.label_basis || '100 g'}`,
+    });
+  }
+  const additives = data.safety_alerts?.additives ?? [];
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -59,14 +118,20 @@ export default function ProductAnalysisResultScreen() {
 
         <View style={styles.productCard}>
           <View style={styles.heroImageContainer}>
-            {data.images?.front_url ? (
-              <Image
-                accessibilityLabel={`${data.product_name} ürün görseli`}
-                contentFit="contain"
-                source={{ uri: data.images.front_url }}
-                style={styles.heroImage}
-                transition={200}
-              />
+            {frontImageUrl ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Ürün görselini büyüt"
+                onPress={() => setSelectedImage({ label: 'Ürün görseli', uri: frontImageUrl })}
+                style={styles.heroImagePressable}>
+                <Image
+                  accessibilityLabel={`${data.product_name} ürün görseli`}
+                  contentFit="contain"
+                  source={{ uri: frontImageUrl }}
+                  style={styles.heroImage}
+                  transition={200}
+                />
+              </Pressable>
             ) : (
               <View style={styles.imagePlaceholder}>
                 <SymbolView
@@ -92,28 +157,115 @@ export default function ProductAnalysisResultScreen() {
                 <Text style={styles.metadataText}>Barkod: {data.barcode}</Text>
               </View>
             </View>
+            {!!data.categories?.length && (
+              <View style={styles.categoryRow}>
+                {data.categories.map((category) => (
+                  <View key={category} style={styles.categoryPill}>
+                    <Text style={styles.categoryText}>{category}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         </View>
 
-        <View style={styles.scoreCard}>
+        <View
+          style={[
+            styles.scoreCard,
+            scoreColors ? { backgroundColor: scoreColors.background } : null,
+          ]}>
           <View style={styles.scoreTextContainer}>
-            <Text style={styles.sectionEyebrow}>BESİN DEĞERLENDİRMESİ</Text>
+            <Text
+              style={[
+                styles.sectionEyebrow,
+                scoreColors ? { color: scoreColors.accent } : null,
+              ]}>
+              NUTRI-SCORE
+            </Text>
             <Text style={styles.scoreDescription}>
               {data.health_scores?.nutriscore_description || 'Besin değerlendirmesi bulunmuyor.'}
             </Text>
-            {!!grade && <Text style={styles.scoreCaption}>Nutri-Score</Text>}
+            {!!nutrition?.label_basis && (
+              <Text style={styles.scoreCaption}>Besin etiketi: {nutrition.label_basis}</Text>
+            )}
           </View>
-          <View style={styles.scoreBadge}>
-            <Text style={styles.scoreGrade}>{grade || '—'}</Text>
+          <View
+            style={[
+              styles.scoreBadge,
+              scoreColors ? { backgroundColor: scoreColors.badge } : null,
+            ]}>
+            <Text
+              style={[
+                styles.scoreGrade,
+                scoreColors ? { color: scoreColors.badgeText } : null,
+              ]}>
+              {scoreColors ? grade : '—'}
+            </Text>
           </View>
         </View>
 
+        <View style={styles.novaCard}>
+          <View style={styles.novaBadge}>
+            <Text style={styles.novaGroup}>
+              {data.health_scores?.nova_group ?? '—'}
+            </Text>
+          </View>
+          <View style={styles.novaTextContainer}>
+            <Text style={styles.novaTitle}>NOVA grubu</Text>
+            <Text style={styles.novaDescription}>
+              {data.health_scores?.nova_description ||
+                (data.health_scores?.nova_group != null
+                  ? 'İşlenme bilgisi mevcut.'
+                  : 'İşlenme bilgisi bulunmuyor.')}
+            </Text>
+          </View>
+        </View>
+
+        {nutritionRows.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Besin değerleri</Text>
+            <View style={styles.nutritionCard}>
+              {nutritionRows.map((row, index) => (
+                <View
+                  key={row.label}
+                  style={[
+                    styles.nutritionRow,
+                    index < nutritionRows.length - 1 ? styles.nutritionRowBorder : null,
+                  ]}>
+                  <Text style={styles.nutritionLabel}>{row.label}</Text>
+                  <Text style={styles.nutritionValue}>
+                    {formatAmount(row.value, row.unit)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {!!data.ingredients && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>İçindekiler</Text>
+            <View style={styles.ingredientsCard}>
+              <Text style={styles.ingredientsText}>
+                {data.ingredients.raw_text ||
+                  data.ingredients.items?.join(', ') ||
+                  'İçindekiler bilgisi bulunmuyor.'}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {detailImages.length > 0 && (
-          <View style={styles.imagesSection}>
+          <View style={styles.section}>
             <Text style={styles.sectionTitle}>Ürün etiketleri</Text>
             <View style={styles.detailImagesRow}>
               {detailImages.map((image) => (
-                <View key={image.key} style={styles.detailImageCard}>
+                <Pressable
+                  key={image.label}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${image.label} görselini büyüt`}
+                  onPress={() => setSelectedImage(image)}
+                  style={styles.detailImageCard}>
                   <Text style={styles.detailImageTitle}>{image.label}</Text>
                   <Image
                     accessibilityLabel={`${image.label} görseli`}
@@ -122,12 +274,66 @@ export default function ProductAnalysisResultScreen() {
                     style={styles.detailImage}
                     transition={200}
                   />
-                </View>
+                  <Text style={styles.zoomHint}>Dokunup büyütün</Text>
+                </Pressable>
               ))}
             </View>
           </View>
         )}
+
+        {!!data.safety_alerts && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Güvenlik bilgileri</Text>
+            <View style={styles.safetyCard}>
+              <Text style={styles.safetyCount}>
+                {data.safety_alerts.additives_count ?? additives.length} katkı maddesi
+              </Text>
+              {additives.length > 0 ? (
+                additives.map((additive, index) => (
+                  <Text key={`${getAdditiveLabel(additive) ?? 'additive'}-${index}`} style={styles.safetyItem}>
+                    {getAdditiveLabel(additive) ?? 'Katkı maddesi'}
+                  </Text>
+                ))
+              ) : (
+                <Text style={styles.safetyDescription}>Tespit edilen katkı maddesi bulunmuyor.</Text>
+              )}
+            </View>
+          </View>
+        )}
       </ScrollView>
+
+      <Modal
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setSelectedImage(null)}
+        transparent
+        visible={selectedImage !== null}>
+        <View style={styles.imageModal}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Görseli kapat"
+            onPress={() => setSelectedImage(null)}
+            style={styles.modalCloseButton}>
+            <SymbolView
+              name={{ ios: 'xmark', android: 'close', web: 'close' }}
+              size={22}
+              tintColor={Colors.surface}
+            />
+          </Pressable>
+          {selectedImage && (
+            <View style={styles.modalImageContent}>
+              <Text style={styles.modalImageTitle}>{selectedImage.label}</Text>
+              <Image
+                accessibilityLabel={`Büyütülmüş ${selectedImage.label.toLowerCase()}`}
+                contentFit="contain"
+                source={{ uri: selectedImage.uri }}
+                style={styles.modalImage}
+                transition={150}
+              />
+            </View>
+          )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -206,6 +412,10 @@ const styles = StyleSheet.create({
     padding: 18,
     backgroundColor: Colors.softSurface,
   },
+  heroImagePressable: {
+    width: '100%',
+    height: '100%',
+  },
   heroImage: {
     width: '100%',
     height: '100%',
@@ -246,11 +456,28 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 10,
     backgroundColor: Colors.background,
-    borderWidth:1,
-    borderColor:Colors.active
+    borderWidth: 1,
+    borderColor: Colors.active,
   },
   metadataText: {
     color: Colors.active,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginTop: 12,
+  },
+  categoryPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: Colors.modules.productAnalysis.tint,
+  },
+  categoryText: {
+    color: Colors.modules.productAnalysis.accent,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -298,7 +525,45 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '800',
   },
-  imagesSection: {
+  novaCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.novaGroup.background,
+    borderRadius: 16,
+    backgroundColor: Colors.novaGroup.background,
+  },
+  novaBadge: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: Colors.novaGroup.badge,
+  },
+  novaGroup: {
+    color: Colors.novaGroup.badgeText,
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  novaTextContainer: {
+    flex: 1,
+  },
+  novaTitle: {
+    color: Colors.novaGroup.accent,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  novaDescription: {
+    marginTop: 3,
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  section: {
     marginTop: 24,
   },
   sectionTitle: {
@@ -306,6 +571,47 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 18,
     fontWeight: '700',
+  },
+  nutritionCard: {
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+  },
+  nutritionRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  nutritionRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
+  },
+  nutritionLabel: {
+    flex: 1,
+    color: Colors.secondaryText,
+    fontSize: 14,
+  },
+  nutritionValue: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'right',
+  },
+  ingredientsCard: {
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+  },
+  ingredientsText: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 22,
   },
   detailImagesRow: {
     flexDirection: 'row',
@@ -332,6 +638,71 @@ const styles = StyleSheet.create({
     height: 150,
     borderRadius: 10,
     backgroundColor: Colors.softSurface,
+  },
+  zoomHint: {
+    marginTop: 7,
+    color: Colors.secondaryText,
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  safetyCard: {
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+  },
+  safetyCount: {
+    marginBottom: 8,
+    color: Colors.active,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  safetyItem: {
+    marginTop: 5,
+    color: Colors.secondaryText,
+    fontSize: 14,
+  },
+  safetyDescription: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+  },
+  imageModal: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 72,
+    paddingBottom: 24,
+    backgroundColor: Colors.overlay,
+  },
+  modalCloseButton: {
+    position: 'absolute',
+    top: 24,
+    right: 20,
+    zIndex: 1,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  modalImageContent: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 680,
+    alignItems: 'center',
+  },
+  modalImageTitle: {
+    marginBottom: 16,
+    color: Colors.surface,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  modalImage: {
+    flex: 1,
+    width: '100%',
   },
   emptyState: {
     flex: 1,
