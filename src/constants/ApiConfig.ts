@@ -1,6 +1,8 @@
 export const BASE_URL = 'https://entegre-proje-backend.onrender.com/api/v1'
 
 export const ENDPOINTS = {
+    register: "/auth/register",
+    login: "/auth/login",
     barcode : "/products/analyze",
     chats : "/chat/chats",
     sendMessage : "/chat/message",

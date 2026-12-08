@@ -1,8 +1,11 @@
 import { BASE_URL } from '../constants/ApiConfig';
+import { STORAGE_KEYS } from '../constants/StorageKeys';
+import { storage } from '../../storage/storage';
 
 type RequestOptions = Omit<RequestInit, 'headers' | 'signal'> & {
   headers?: Record<string, string>;
   contentType?: string | null;
+  authenticated?: boolean;
 };
 
 export type ApiResponse<T = unknown> = {
@@ -17,9 +20,13 @@ const TIMEOUT = 50_000;
 async function request(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT);
-  const { contentType = 'application/json', ...requestOptions } = options;
+  const { contentType = 'application/json', authenticated = true, ...requestOptions } = options;
+  const accessToken = authenticated
+    ? await storage.getSecure(STORAGE_KEYS.SECURE.ACCESS_TOKEN)
+    : null;
   const headers = {
     ...(contentType ? { 'Content-Type': contentType } : {}),
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     ...requestOptions.headers,
   };
 
@@ -74,8 +81,8 @@ function withJsonBody(body: unknown): { body?: string } {
 
 export const apiClient = {
   get: (endpoint: string) => request(endpoint, { method: 'GET' }),
-  post: (endpoint: string, body: unknown = null) =>
-    request(endpoint, { method: 'POST', ...withJsonBody(body) }),
+  post: (endpoint: string, body: unknown = null, options: Pick<RequestOptions, 'authenticated'> = {}) =>
+    request(endpoint, { method: 'POST', ...withJsonBody(body), ...options }),
   postMultipart: (endpoint: string, body: FormData) =>
     request(endpoint, { method: 'POST', body, contentType: null }),
   delete: (endpoint: string, body: unknown = null) =>
