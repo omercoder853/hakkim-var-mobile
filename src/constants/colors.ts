@@ -33,6 +33,12 @@ export const Colors = {
     whatsapp: { accent: '#43845B', tint: '#EDF6EF' },
     email: { accent: '#79678A', tint: '#F4F1F6' },
   },
+  flowchart: {
+    accent: '#527C79',
+    tint: '#EFF5F4',
+    line: '#C6D9D7',
+    badge: '#DCEBE9',
+  },
   modules: {
     defectAnalysis: { accent: '#527083', tint: '#F0F4F6' },
     legalAnalysis: { accent: '#587966', tint: '#F0F5F1' },

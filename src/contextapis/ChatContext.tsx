@@ -24,9 +24,10 @@ export type ChatMessage = {
   id: string;
   chat_id: string;
   role: string;
-  content: string;
+  content: string | ChatAction;
   created_at: string;
   sequence: number;
+  type?: string;
   attachments: ChatAttachment[];
 };
 
@@ -98,6 +99,17 @@ export type ChatContactFormAction = ChatAction & {
   };
 };
 
+export type ChatFlowchartStep = {
+  title: string;
+  description: string;
+};
+
+export type ChatFlowchartAction = ChatAction & {
+  type: 'flowchart';
+  title: string;
+  steps: ChatFlowchartStep[];
+};
+
 export type SendMessageResponse = {
   success: true;
   response: string;
@@ -137,6 +149,16 @@ type ChatContextValue = {
 
 const ChatContext = createContext<ChatContextValue | undefined>(undefined);
 
+export class ChatRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ChatRequestError';
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -147,7 +169,10 @@ function readSuccessfulPayload<T extends { success: boolean }>(
 ): T {
   if (!result.ok) {
     const reason = result.error ? `: ${result.error}` : '';
-    throw new Error(`${operation} failed (HTTP ${result.status})${reason}.`);
+    throw new ChatRequestError(
+      `${operation} failed (HTTP ${result.status})${reason}.`,
+      result.status,
+    );
   }
 
   if (!isRecord(result.data) || result.data.success !== true) {

@@ -15,13 +15,16 @@ import { Colors } from '@/constants/colors';
 import type {
   ChatAttachment,
   ChatContactFormAction,
+  ChatFlowchartAction,
   ChatImageInput,
   ChatInputAction,
   ChatMessage,
 } from '@/contextapis/ChatContext';
 
 import ChatContactForm from './ChatContactForm';
+import ChatFlowchart from './ChatFlowchart';
 import ChatActionInput from './ChatActionInput';
+import { getContactFormAction, getFlowchartAction, getInputAction } from '../chatActions';
 
 export type PendingExchange = {
   key: string;
@@ -29,6 +32,7 @@ export type PendingExchange = {
   userMessage: string;
   assistantResponse?: string;
   contactAction?: ChatContactFormAction;
+  flowchartAction?: ChatFlowchartAction;
   image?: ChatImageInput;
   createdAt: string;
 };
@@ -103,6 +107,31 @@ function MessageBubble({
   );
 }
 
+function ActionMessage({ message }: { message: ChatMessage }) {
+  if (getInputAction(message.content)) {
+    return null;
+  }
+
+  const flowchartAction = getFlowchartAction(message.content);
+  if (flowchartAction) {
+    return <ChatFlowchart action={flowchartAction} />;
+  }
+
+  const contactFormAction = getContactFormAction(message.content);
+  if (contactFormAction) {
+    return <ChatContactForm action={contactFormAction} />;
+  }
+
+  return (
+    <View style={styles.unsupportedAction}>
+      <Ionicons name="information-circle-outline" size={17} color={Colors.secondaryText} />
+      <Text style={styles.unsupportedActionText}>
+        Bu etkileşimli içerik bu sürümde görüntülenemiyor.
+      </Text>
+    </View>
+  );
+}
+
 export default function ChatMessageList({
   messages,
   pendingExchanges,
@@ -162,15 +191,19 @@ export default function ChatMessageList({
             </View>
           )
         }
-        renderItem={({ item }) => (
-          <MessageBubble
-            role={item.role}
-            content={item.content}
-            createdAt={item.created_at}
-            attachments={item.attachments}
-            onPressImage={setImageToPreview}
-          />
-        )}
+        renderItem={({ item }) =>
+          item.type === 'action' ? (
+            <ActionMessage message={item} />
+          ) : (
+            <MessageBubble
+              role={item.role}
+              content={typeof item.content === 'string' ? item.content : ''}
+              createdAt={item.created_at}
+              attachments={item.attachments}
+              onPressImage={setImageToPreview}
+            />
+          )
+        }
         ListFooterComponent={
           pendingExchanges.length || inputAction ? (
             <View>
@@ -194,7 +227,7 @@ export default function ChatMessageList({
                           createdAt={exchange.createdAt}
                           onPressImage={setImageToPreview}
                         />
-                      ) : !exchange.contactAction ? (
+                      ) : !exchange.contactAction && !exchange.flowchartAction ? (
                         <View style={styles.thinkingRow}>
                           <View style={styles.assistantMark}>
                             <Ionicons name="sparkles" size={14} color={Colors.active} />
@@ -207,6 +240,12 @@ export default function ChatMessageList({
                         <ChatContactForm
                           key={`${exchange.key}-contact-form`}
                           action={exchange.contactAction}
+                        />
+                      ) : null}
+                      {exchange.flowchartAction ? (
+                        <ChatFlowchart
+                          key={`${exchange.key}-flowchart`}
+                          action={exchange.flowchartAction}
                         />
                       ) : null}
                     </View>
@@ -367,6 +406,24 @@ const styles = StyleSheet.create({
   },
   pendingContainer: {
     paddingBottom: 2,
+  },
+  unsupportedAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginLeft: 37,
+    marginBottom: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 14,
+    backgroundColor: Colors.surface,
+  },
+  unsupportedActionText: {
+    flex: 1,
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 17,
   },
   thinkingRow: {
     flexDirection: 'row',

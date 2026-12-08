@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import {
@@ -18,13 +19,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ChatComposer, { type ImageSource } from './components/ChatComposer';
 import ChatMessageList, { type PendingExchange } from './components/ChatMessageList';
 import ChatSidebar from './components/ChatSidebar';
+import { getContactFormAction, getFlowchartAction, getInputAction } from './chatActions';
 
 import { Colors } from '@/constants/colors';
 import {
   useChat,
+  ChatRequestError,
   type Chat,
-  type ChatAction,
-  type ChatContactFormAction,
   type ChatImageInput,
   type ChatInputAction,
 } from '@/contextapis/ChatContext';
@@ -32,66 +33,8 @@ import { useFeedback } from '@/contextapis/FeedbackContext';
 
 const WIDE_LAYOUT_BREAKPOINT = 860;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function readContact(value: unknown): string | null {
-  return readText(value) || null;
-}
-
-function getInputAction(action: ChatAction | null | undefined): ChatInputAction | null {
-  if (action?.type !== 'input') {
-    return null;
-  }
-  if (
-    !Array.isArray(action.fields) ||
-    action.fields.length === 0 ||
-    !action.fields.every(
-      (field) =>
-        field !== null &&
-        typeof field === 'object' &&
-        typeof field.name === 'string' &&
-        typeof field.label === 'string' &&
-        typeof field.placeholder === 'string',
-    )
-  ) {
-    return null;
-  }
-  return { type: 'input', fields: action.fields };
-}
-
-function getContactFormAction(
-  action: ChatAction | null | undefined,
-): ChatContactFormAction | null {
-  if (action?.type !== 'contact_form') {
-    return null;
-  }
-  const contacts = isRecord(action.contacts) ? action.contacts : {};
-  const email = readText(action.email) || readContact(contacts.email) || '';
-  const domain = readText(action.domain) || email.split('@')[1] || '';
-  return {
-    ...action,
-    type: 'contact_form',
-    company: readText(action.company) || domain || 'Firma',
-    domain,
-    email,
-    subject: readText(action.subject) || 'İletişim Talebi',
-    body: typeof action.body === 'string' ? action.body : '',
-    contacts: {
-      web: readContact(contacts.web),
-      phone: readContact(contacts.phone),
-      whatsapp: readContact(contacts.whatsapp),
-      email: readContact(contacts.email) || email || null,
-    },
-  };
-}
-
 export default function ChatLayout() {
+  const { chatId: routeChatId } = useLocalSearchParams<{ chatId?: string }>();
   const { width } = useWindowDimensions();
   const isWideLayout = width >= WIDE_LAYOUT_BREAKPOINT;
   const drawerWidth = Math.min(width * 0.88, 360);
@@ -109,7 +52,9 @@ export default function ChatLayout() {
     showToast,
   } = useFeedback();
 
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [activeChatId, setActiveChatId] = useState<string | null>(() =>
+    typeof routeChatId === 'string' ? routeChatId : null,
+  );
   const [draft, setDraft] = useState('');
   const [inputAction, setInputAction] = useState<ChatInputAction | null>(null);
   const [inputActionKey, setInputActionKey] = useState(0);
@@ -117,10 +62,26 @@ export default function ChatLayout() {
   const [pendingExchanges, setPendingExchanges] = useState<PendingExchange[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [isPickingImage, setIsPickingImage] = useState(false);
-  const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
+  const [loadingChatId, setLoadingChatId] = useState<string | null>(() =>
+    typeof routeChatId === 'string' ? routeChatId : null,
+  );
   const [sidebarVisible, setSidebarVisible] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [drawerAnimation] = useState(() => new Animated.Value(-drawerWidth));
+
+  useEffect(() => {
+    if (typeof routeChatId !== 'string' || !routeChatId) {
+      return;
+    }
+
+    void fetchMessages(routeChatId)
+      .catch(() => {
+        showToast('Sohbet yüklenemedi', 'Lütfen tekrar deneyin.', 'danger');
+      })
+      .finally(() => {
+        setLoadingChatId((current) => (current === routeChatId ? null : current));
+      });
+  }, [fetchMessages, routeChatId, showToast]);
 
   useEffect(() => {
     if (!drawerMounted) {
@@ -278,6 +239,7 @@ export default function ChatLayout() {
       setSelectedImage(null);
       const receivedInputAction = getInputAction(response.action);
       const receivedContactAction = getContactFormAction(response.action);
+      const receivedFlowchartAction = getFlowchartAction(response.action);
       if (response.action?.type === 'input' && !receivedInputAction) {
         showToast(
           'Ek bilgiler alınamadı',
@@ -289,6 +251,13 @@ export default function ChatLayout() {
         showToast(
           'İletişim taslağı açılamadı',
           'İletişim bilgileri geçersiz olduğu için taslak gösterilemiyor.',
+          'warning',
+        );
+      }
+      if (response.action?.type === 'flowchart' && !receivedFlowchartAction) {
+        showToast(
+          'Akış şeması açılamadı',
+          'Adım bilgileri geçersiz olduğu için şema gösterilemiyor.',
           'warning',
         );
       }
@@ -305,15 +274,28 @@ export default function ChatLayout() {
                 chatId: response.chat_id,
                 assistantResponse: response.response,
                 contactAction: receivedContactAction ?? undefined,
+                flowchartAction: receivedFlowchartAction ?? undefined,
               }
             : exchange,
         ),
       );
 
       try {
-        await fetchMessages(response.chat_id);
+        const fetchedMessages = await fetchMessages(response.chat_id);
+        const actionIsInHistory =
+          response.action !== null &&
+          response.action !== undefined &&
+          fetchedMessages.some(
+            (message) =>
+              message.type === 'action' &&
+              typeof message.content !== 'string' &&
+              message.content.type === response.action?.type,
+          );
         setPendingExchanges((current) => {
-          if (!receivedContactAction) {
+          if (
+            actionIsInHistory ||
+            (!receivedContactAction && !receivedFlowchartAction)
+          ) {
             return current.filter((exchange) => exchange.key !== exchangeKey);
           }
           return current.map((exchange) =>
@@ -323,7 +305,8 @@ export default function ChatLayout() {
                   userMessage: '',
                   assistantResponse: undefined,
                   image: undefined,
-                  contactAction: receivedContactAction,
+                  contactAction: receivedContactAction ?? undefined,
+                  flowchartAction: receivedFlowchartAction ?? undefined,
                 }
               : exchange,
           );
@@ -335,14 +318,22 @@ export default function ChatLayout() {
           'warning',
         );
       }
-    } catch {
+    } catch (error) {
       setPendingExchanges((current) =>
         current.filter((exchange) => exchange.key !== exchangeKey),
       );
       if (messageOverride === undefined) {
         setDraft(message);
       }
-      showToast('Mesaj gönderilemedi', 'Bağlantınızı kontrol edip tekrar deneyin.', 'danger');
+      if (error instanceof ChatRequestError && error.status === 503) {
+        showToast(
+          'Şu anda yoğunluk var',
+          'Modellerimiz yoğun istek alıyor. Lütfen daha sonra tekrar deneyin.',
+          'warning',
+        );
+      } else {
+        showToast('Mesaj gönderilemedi', 'Bağlantınızı kontrol edip tekrar deneyin.', 'danger');
+      }
     } finally {
       setIsSending(false);
     }
