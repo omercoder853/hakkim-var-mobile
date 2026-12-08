@@ -20,10 +20,76 @@ import ChatMessageList, { type PendingExchange } from './components/ChatMessageL
 import ChatSidebar from './components/ChatSidebar';
 
 import { Colors } from '@/constants/colors';
-import { useChat, type Chat, type ChatImageInput } from '@/contextapis/ChatContext';
+import {
+  useChat,
+  type Chat,
+  type ChatAction,
+  type ChatContactFormAction,
+  type ChatImageInput,
+  type ChatInputAction,
+} from '@/contextapis/ChatContext';
 import { useFeedback } from '@/contextapis/FeedbackContext';
 
 const WIDE_LAYOUT_BREAKPOINT = 860;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function readContact(value: unknown): string | null {
+  return readText(value) || null;
+}
+
+function getInputAction(action: ChatAction | null | undefined): ChatInputAction | null {
+  if (action?.type !== 'input') {
+    return null;
+  }
+  if (
+    !Array.isArray(action.fields) ||
+    action.fields.length === 0 ||
+    !action.fields.every(
+      (field) =>
+        field !== null &&
+        typeof field === 'object' &&
+        typeof field.name === 'string' &&
+        typeof field.label === 'string' &&
+        typeof field.placeholder === 'string',
+    )
+  ) {
+    return null;
+  }
+  return { type: 'input', fields: action.fields };
+}
+
+function getContactFormAction(
+  action: ChatAction | null | undefined,
+): ChatContactFormAction | null {
+  if (action?.type !== 'contact_form') {
+    return null;
+  }
+  const contacts = isRecord(action.contacts) ? action.contacts : {};
+  const email = readText(action.email) || readContact(contacts.email) || '';
+  const domain = readText(action.domain) || email.split('@')[1] || '';
+  return {
+    ...action,
+    type: 'contact_form',
+    company: readText(action.company) || domain || 'Firma',
+    domain,
+    email,
+    subject: readText(action.subject) || 'İletişim Talebi',
+    body: typeof action.body === 'string' ? action.body : '',
+    contacts: {
+      web: readContact(contacts.web),
+      phone: readContact(contacts.phone),
+      whatsapp: readContact(contacts.whatsapp),
+      email: readContact(contacts.email) || email || null,
+    },
+  };
+}
 
 export default function ChatLayout() {
   const { width } = useWindowDimensions();
@@ -45,6 +111,8 @@ export default function ChatLayout() {
 
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [inputAction, setInputAction] = useState<ChatInputAction | null>(null);
+  const [inputActionKey, setInputActionKey] = useState(0);
   const [selectedImage, setSelectedImage] = useState<ChatImageInput | null>(null);
   const [pendingExchanges, setPendingExchanges] = useState<PendingExchange[]>([]);
   const [isSending, setIsSending] = useState(false);
@@ -88,6 +156,7 @@ export default function ChatLayout() {
     }
     setActiveChatId(null);
     setDraft('');
+    setInputAction(null);
     setSelectedImage(null);
     setSidebarVisible(false);
   };
@@ -98,6 +167,7 @@ export default function ChatLayout() {
     }
     setActiveChatId(chat.id);
     setDraft('');
+    setInputAction(null);
     setSelectedImage(null);
     setSidebarVisible(false);
     setLoadingChatId(chat.id);
@@ -123,6 +193,7 @@ export default function ChatLayout() {
         if (activeChatId === chat.id) {
           setActiveChatId(null);
           setDraft('');
+          setInputAction(null);
           setSelectedImage(null);
         }
         showToast('Sohbet silindi', 'Sohbet geçmişiniz kaldırıldı.', 'success');
@@ -185,9 +256,9 @@ export default function ChatLayout() {
     }
   };
 
-  const handleSend = async () => {
-    const message = draft.trim();
-    const image = selectedImage ?? undefined;
+  const handleSend = async (messageOverride?: string) => {
+    const message = (messageOverride ?? draft).trim();
+    const image = messageOverride === undefined ? selectedImage ?? undefined : undefined;
     if ((!message && !image) || isSending) {
       return;
     }
@@ -205,6 +276,26 @@ export default function ChatLayout() {
     try {
       const response = await sendMessage(message, requestedChatId ?? undefined, image);
       setSelectedImage(null);
+      const receivedInputAction = getInputAction(response.action);
+      const receivedContactAction = getContactFormAction(response.action);
+      if (response.action?.type === 'input' && !receivedInputAction) {
+        showToast(
+          'Ek bilgiler alınamadı',
+          'İstenen bilgi alanları geçersiz olduğu için normal sohbete devam edebilirsiniz.',
+          'warning',
+        );
+      }
+      if (response.action?.type === 'contact_form' && !receivedContactAction) {
+        showToast(
+          'İletişim taslağı açılamadı',
+          'İletişim bilgileri geçersiz olduğu için taslak gösterilemiyor.',
+          'warning',
+        );
+      }
+      setInputAction(receivedInputAction);
+      if (receivedInputAction) {
+        setInputActionKey((current) => current + 1);
+      }
       setActiveChatId(response.chat_id);
       setPendingExchanges((current) =>
         current.map((exchange) =>
@@ -213,6 +304,7 @@ export default function ChatLayout() {
                 ...exchange,
                 chatId: response.chat_id,
                 assistantResponse: response.response,
+                contactAction: receivedContactAction ?? undefined,
               }
             : exchange,
         ),
@@ -220,9 +312,22 @@ export default function ChatLayout() {
 
       try {
         await fetchMessages(response.chat_id);
-        setPendingExchanges((current) =>
-          current.filter((exchange) => exchange.key !== exchangeKey),
-        );
+        setPendingExchanges((current) => {
+          if (!receivedContactAction) {
+            return current.filter((exchange) => exchange.key !== exchangeKey);
+          }
+          return current.map((exchange) =>
+            exchange.key === exchangeKey
+              ? {
+                  ...exchange,
+                  userMessage: '',
+                  assistantResponse: undefined,
+                  image: undefined,
+                  contactAction: receivedContactAction,
+                }
+              : exchange,
+          );
+        });
       } catch {
         showToast(
           'Mesaj gönderildi',
@@ -234,7 +339,9 @@ export default function ChatLayout() {
       setPendingExchanges((current) =>
         current.filter((exchange) => exchange.key !== exchangeKey),
       );
-      setDraft(message);
+      if (messageOverride === undefined) {
+        setDraft(message);
+      }
       showToast('Mesaj gönderilemedi', 'Bağlantınızı kontrol edip tekrar deneyin.', 'danger');
     } finally {
       setIsSending(false);
@@ -301,6 +408,12 @@ export default function ChatLayout() {
             <ChatMessageList
               messages={activeMessages}
               pendingExchanges={activePendingExchanges}
+              inputAction={inputAction}
+              inputActionKey={inputActionKey}
+              isSending={isSending}
+              onSubmitAction={(message) => {
+                void handleSend(message);
+              }}
               isNewChat={!activeChatId}
               isLoading={
                 activeChatId !== null &&
@@ -314,6 +427,7 @@ export default function ChatLayout() {
             value={draft}
             isSending={isSending}
             isPickingImage={isPickingImage}
+            isDisabled={inputAction !== null}
             selectedImage={selectedImage}
             onChangeText={setDraft}
             onSelectImage={(source) => {

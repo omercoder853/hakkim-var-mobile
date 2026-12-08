@@ -66,12 +66,45 @@ export type ChatMetrics = {
   attempts_count: number;
 };
 
+export type ChatActionField = {
+  name: string;
+  label: string;
+  placeholder: string;
+};
+
+export type ChatAction = {
+  type?: string;
+  fields?: ChatActionField[];
+  [key: string]: unknown;
+};
+
+export type ChatInputAction = ChatAction & {
+  type: 'input';
+  fields: ChatActionField[];
+};
+
+export type ChatContactFormAction = ChatAction & {
+  type: 'contact_form';
+  company: string;
+  domain: string;
+  email: string;
+  subject: string;
+  body: string;
+  contacts: {
+    web: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    email: string | null;
+  };
+};
+
 export type SendMessageResponse = {
   success: true;
   response: string;
   summary: string;
   metrics: ChatMetrics;
   chat_id: string;
+  action?: ChatAction | null;
 };
 
 export type ChatProvider = {

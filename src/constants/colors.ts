@@ -27,6 +27,12 @@ export const Colors = {
   novaGroup: { background: '#F7E2DE', accent: '#A64E43', badge: '#B84C43', badgeText: '#FFFFFF' },
   scannerError: '#A64E43',
   scannerSuccess: '#DFECE3',
+  contactMethods: {
+    web: { accent: '#527083', tint: '#F0F4F6' },
+    phone: { accent: '#587966', tint: '#F0F5F1' },
+    whatsapp: { accent: '#43845B', tint: '#EDF6EF' },
+    email: { accent: '#79678A', tint: '#F4F1F6' },
+  },
   modules: {
     defectAnalysis: { accent: '#527083', tint: '#F0F4F6' },
     legalAnalysis: { accent: '#587966', tint: '#F0F5F1' },

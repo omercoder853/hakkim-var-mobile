@@ -19,6 +19,7 @@ type ChatComposerProps = {
   value: string;
   isSending: boolean;
   isPickingImage: boolean;
+  isDisabled?: boolean;
   selectedImage: ChatImageInput | null;
   onChangeText: (value: string) => void;
   onSend: () => void;
@@ -30,6 +31,7 @@ export default function ChatComposer({
   value,
   isSending,
   isPickingImage,
+  isDisabled = false,
   selectedImage,
   onChangeText,
   onSend,
@@ -37,7 +39,8 @@ export default function ChatComposer({
   onRemoveImage,
 }: ChatComposerProps) {
   const [sourcePickerVisible, setSourcePickerVisible] = useState(false);
-  const canSend = (value.trim().length > 0 || selectedImage !== null) && !isSending;
+  const canSend =
+    (value.trim().length > 0 || selectedImage !== null) && !isSending && !isDisabled;
 
   return (
     <View style={styles.container}>
@@ -58,9 +61,13 @@ export default function ChatComposer({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Resim ekle"
-            disabled={isSending || isPickingImage}
+            disabled={isSending || isPickingImage || isDisabled}
             onPress={() => setSourcePickerVisible(true)}
-            style={({ pressed }) => [styles.attachmentButton, pressed && styles.pressed]}>
+            style={({ pressed }) => [
+              styles.attachmentButton,
+              isDisabled && styles.disabled,
+              pressed && !isDisabled && styles.pressed,
+            ]}>
             {isPickingImage ? (
               <ActivityIndicator size="small" color={Colors.active} />
             ) : (
@@ -69,11 +76,12 @@ export default function ChatComposer({
           </Pressable>
           <TextInput
             accessibilityLabel="Mesajınızı yazın"
+            editable={!isDisabled}
             multiline
             maxLength={4000}
             onChangeText={onChangeText}
             onSubmitEditing={onSend}
-            placeholder="Mesajınızı yazın..."
+            placeholder={isDisabled ? 'Önce istenen bilgileri gönderin' : 'Mesajınızı yazın...'}
             placeholderTextColor={Colors.inactive}
             returnKeyType="send"
             style={styles.input}
@@ -222,6 +230,9 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: {
     backgroundColor: Colors.inactive,
+  },
+  disabled: {
+    opacity: 0.5,
   },
   disclaimer: {
     marginTop: 8,

@@ -12,13 +12,23 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import { Colors } from '@/constants/colors';
-import type { ChatAttachment, ChatImageInput, ChatMessage } from '@/contextapis/ChatContext';
+import type {
+  ChatAttachment,
+  ChatContactFormAction,
+  ChatImageInput,
+  ChatInputAction,
+  ChatMessage,
+} from '@/contextapis/ChatContext';
+
+import ChatContactForm from './ChatContactForm';
+import ChatActionInput from './ChatActionInput';
 
 export type PendingExchange = {
   key: string;
   chatId: string | null;
   userMessage: string;
   assistantResponse?: string;
+  contactAction?: ChatContactFormAction;
   image?: ChatImageInput;
   createdAt: string;
 };
@@ -26,6 +36,10 @@ export type PendingExchange = {
 type ChatMessageListProps = {
   messages: ChatMessage[];
   pendingExchanges: PendingExchange[];
+  inputAction: ChatInputAction | null;
+  inputActionKey: number;
+  isSending: boolean;
+  onSubmitAction: (message: string) => void;
   isNewChat: boolean;
   isLoading: boolean;
 };
@@ -92,6 +106,10 @@ function MessageBubble({
 export default function ChatMessageList({
   messages,
   pendingExchanges,
+  inputAction,
+  inputActionKey,
+  isSending,
+  onSubmitAction,
   isNewChat,
   isLoading,
 }: ChatMessageListProps) {
@@ -154,35 +172,55 @@ export default function ChatMessageList({
           />
         )}
         ListFooterComponent={
-          pendingExchanges.length ? (
-            <View style={styles.pendingContainer}>
-              {pendingExchanges.map((exchange) => (
-                <View key={exchange.key}>
-                  <MessageBubble
-                    role="user"
-                    content={exchange.userMessage}
-                    createdAt={exchange.createdAt}
-                    pendingImageUri={exchange.image?.uri}
-                    onPressImage={setImageToPreview}
-                  />
-                  {exchange.assistantResponse ? (
-                    <MessageBubble
-                      role="assistant"
-                      content={exchange.assistantResponse}
-                      createdAt={exchange.createdAt}
-                      onPressImage={setImageToPreview}
-                    />
-                  ) : (
-                    <View style={styles.thinkingRow}>
-                      <View style={styles.assistantMark}>
-                        <Ionicons name="sparkles" size={14} color={Colors.active} />
-                      </View>
-                      <ActivityIndicator size="small" color={Colors.active} />
-                      <Text style={styles.thinkingText}>Yanıt hazırlanıyor</Text>
+          pendingExchanges.length || inputAction ? (
+            <View>
+              {pendingExchanges.length ? (
+                <View style={styles.pendingContainer}>
+                  {pendingExchanges.map((exchange) => (
+                    <View key={exchange.key}>
+                      {exchange.userMessage || exchange.image ? (
+                        <MessageBubble
+                          role="user"
+                          content={exchange.userMessage}
+                          createdAt={exchange.createdAt}
+                          pendingImageUri={exchange.image?.uri}
+                          onPressImage={setImageToPreview}
+                        />
+                      ) : null}
+                      {exchange.assistantResponse ? (
+                        <MessageBubble
+                          role="assistant"
+                          content={exchange.assistantResponse}
+                          createdAt={exchange.createdAt}
+                          onPressImage={setImageToPreview}
+                        />
+                      ) : !exchange.contactAction ? (
+                        <View style={styles.thinkingRow}>
+                          <View style={styles.assistantMark}>
+                            <Ionicons name="sparkles" size={14} color={Colors.active} />
+                          </View>
+                          <ActivityIndicator size="small" color={Colors.active} />
+                          <Text style={styles.thinkingText}>Yanıt hazırlanıyor</Text>
+                        </View>
+                      ) : null}
+                      {exchange.contactAction ? (
+                        <ChatContactForm
+                          key={`${exchange.key}-contact-form`}
+                          action={exchange.contactAction}
+                        />
+                      ) : null}
                     </View>
-                  )}
+                  ))}
                 </View>
-              ))}
+              ) : null}
+              {inputAction ? (
+                <ChatActionInput
+                  key={inputActionKey}
+                  action={inputAction}
+                  isSending={isSending}
+                  onSubmit={onSubmitAction}
+                />
+              ) : null}
             </View>
           ) : (
             <View />
