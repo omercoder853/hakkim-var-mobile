@@ -224,7 +224,6 @@ export default function ChatContactForm({ action }: { action: ChatContactFormAct
 const styles = StyleSheet.create({
   container: {
     gap: 10,
-    marginLeft: 37,
     marginBottom: 18,
   },
   companyCard: {

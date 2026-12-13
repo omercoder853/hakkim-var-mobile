@@ -52,7 +52,6 @@ export default function ChatFlowchart({ action }: { action: ChatFlowchartAction 
 
 const styles = StyleSheet.create({
   container: {
-    marginLeft: 37,
     marginBottom: 18,
     padding: 14,
     borderWidth: 1,

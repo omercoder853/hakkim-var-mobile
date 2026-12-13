@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -36,9 +35,6 @@ export default function ChatActionInput({
 
   return (
     <View style={styles.row}>
-      <View style={styles.assistantMark}>
-        <Ionicons name="sparkles" size={14} color={Colors.active} />
-      </View>
       <View style={styles.bubble}>
         <Text style={styles.title}>Lütfen aşağıdaki bilgileri paylaşın</Text>
         {action.fields.map((field) => (
@@ -93,19 +89,7 @@ export default function ChatActionInput({
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 9,
     marginBottom: 18,
-  },
-  assistantMark: {
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 3,
-    borderRadius: 10,
-    backgroundColor: Colors.softSurface,
   },
   bubble: {
     flex: 1,

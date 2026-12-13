@@ -1,7 +1,9 @@
 import type {
+  ChatAction,
   ChatContactFormAction,
   ChatFlowchartAction,
   ChatInputAction,
+  ChatPetitionDraftAction,
 } from '@/contextapis/ChatContext';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -85,4 +87,82 @@ export function getFlowchartAction(action: unknown): ChatFlowchartAction | null 
     title: readText(action.title) || 'İzlenecek Adımlar',
     steps,
   };
+}
+
+export function getPetitionDraftAction(action: unknown): ChatPetitionDraftAction | null {
+  if (!isRecord(action) || action.type !== 'petition_draft') {
+    return null;
+  }
+  const petitionBody =
+    typeof action.petition_body === 'string' ? action.petition_body : '';
+  const placeholders = Array.isArray(action.placeholders)
+    ? action.placeholders
+        .filter((placeholder): placeholder is string => typeof placeholder === 'string')
+        .map((placeholder) => placeholder.trim())
+        .filter(Boolean)
+    : [];
+  const portalUrl = readText(action.portal_url);
+  if (!petitionBody && !readText(action.subject)) {
+    return null;
+  }
+  return {
+    ...action,
+    type: 'petition_draft',
+    authority_title: readText(action.authority_title),
+    subject: readText(action.subject),
+    petition_body: petitionBody,
+    placeholders,
+    portal_url: portalUrl,
+  };
+}
+
+export function getChatActions(actionOrActions: unknown): ChatAction[] {
+  let actions: unknown = actionOrActions;
+
+  if (typeof actionOrActions === 'string') {
+    try {
+      actions = JSON.parse(actionOrActions);
+    } catch {
+      return [];
+    }
+  }
+
+  if (isRecord(actions)) {
+    if (Array.isArray(actions.actions)) {
+      actions = actions.actions;
+    } else if (actions.type) {
+      actions = [actions];
+    } else {
+      return [];
+    }
+  }
+
+  if (!Array.isArray(actions)) {
+    return [];
+  }
+
+  const normalizedActions: ChatAction[] = [];
+  for (const action of actions) {
+    const inputAction = getInputAction(action);
+    if (inputAction) {
+      normalizedActions.push(inputAction);
+      continue;
+    }
+    const contactFormAction = getContactFormAction(action);
+    if (contactFormAction) {
+      normalizedActions.push(contactFormAction);
+      continue;
+    }
+    const flowchartAction = getFlowchartAction(action);
+    if (flowchartAction) {
+      normalizedActions.push(flowchartAction);
+      continue;
+    }
+    const petitionDraftAction = getPetitionDraftAction(action);
+    if (petitionDraftAction) {
+      normalizedActions.push(petitionDraftAction);
+      continue;
+    }
+  }
+  return normalizedActions;
 }

@@ -19,7 +19,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ChatComposer, { type ImageSource } from './components/ChatComposer';
 import ChatMessageList, { type PendingExchange } from './components/ChatMessageList';
 import ChatSidebar from './components/ChatSidebar';
-import { getContactFormAction, getFlowchartAction, getInputAction } from './chatActions';
+import {
+  getChatActions,
+} from './chatActions';
 
 import { Colors } from '@/constants/colors';
 import {
@@ -27,7 +29,6 @@ import {
   ChatRequestError,
   type Chat,
   type ChatImageInput,
-  type ChatInputAction,
 } from '@/contextapis/ChatContext';
 import { useFeedback } from '@/contextapis/FeedbackContext';
 
@@ -64,8 +65,6 @@ export default function ChatLayout() {
     typeof routeChatId === 'string' ? routeChatId : null,
   );
   const [draft, setDraft] = useState('');
-  const [inputAction, setInputAction] = useState<ChatInputAction | null>(null);
-  const [inputActionKey, setInputActionKey] = useState(0);
   const [selectedImage, setSelectedImage] = useState<ChatImageInput | null>(null);
   const [pendingExchanges, setPendingExchanges] = useState<PendingExchange[]>([]);
   const handledInitialMessage = useRef<string | null>(null);
@@ -126,7 +125,6 @@ export default function ChatLayout() {
     }
     setActiveChatId(null);
     setDraft('');
-    setInputAction(null);
     setSelectedImage(null);
     setSidebarVisible(false);
   };
@@ -137,7 +135,6 @@ export default function ChatLayout() {
     }
     setActiveChatId(chat.id);
     setDraft('');
-    setInputAction(null);
     setSelectedImage(null);
     setSidebarVisible(false);
     setLoadingChatId(chat.id);
@@ -163,7 +160,6 @@ export default function ChatLayout() {
         if (activeChatId === chat.id) {
           setActiveChatId(null);
           setDraft('');
-          setInputAction(null);
           setSelectedImage(null);
         }
         showToast('Sohbet silindi', 'Sohbet geçmişiniz kaldırıldı.', 'success');
@@ -236,7 +232,6 @@ export default function ChatLayout() {
     const requestedChatId = forceNewChat ? null : activeChatId;
     if (forceNewChat) {
       setActiveChatId(null);
-      setInputAction(null);
       setSelectedImage(null);
     }
     const exchangeKey = `${Date.now()}-${Math.random()}`;
@@ -251,34 +246,7 @@ export default function ChatLayout() {
     try {
       const response = await sendMessage(message, requestedChatId ?? undefined, image);
       setSelectedImage(null);
-      const receivedInputAction = getInputAction(response.action);
-      const receivedContactAction = getContactFormAction(response.action);
-      const receivedFlowchartAction = getFlowchartAction(response.action);
-      if (response.action?.type === 'input' && !receivedInputAction) {
-        showToast(
-          'Ek bilgiler alınamadı',
-          'İstenen bilgi alanları geçersiz olduğu için normal sohbete devam edebilirsiniz.',
-          'warning',
-        );
-      }
-      if (response.action?.type === 'contact_form' && !receivedContactAction) {
-        showToast(
-          'İletişim taslağı açılamadı',
-          'İletişim bilgileri geçersiz olduğu için taslak gösterilemiyor.',
-          'warning',
-        );
-      }
-      if (response.action?.type === 'flowchart' && !receivedFlowchartAction) {
-        showToast(
-          'Akış şeması açılamadı',
-          'Adım bilgileri geçersiz olduğu için şema gösterilemiyor.',
-          'warning',
-        );
-      }
-      setInputAction(receivedInputAction);
-      if (receivedInputAction) {
-        setInputActionKey((current) => current + 1);
-      }
+      const receivedActions = getChatActions(response.actions);
       setActiveChatId(response.chat_id);
       setPendingExchanges((current) =>
         current.map((exchange) =>
@@ -287,8 +255,7 @@ export default function ChatLayout() {
                 ...exchange,
                 chatId: response.chat_id,
                 assistantResponse: response.response,
-                contactAction: receivedContactAction ?? undefined,
-                flowchartAction: receivedFlowchartAction ?? undefined,
+                actions: receivedActions,
               }
             : exchange,
         ),
@@ -296,34 +263,35 @@ export default function ChatLayout() {
 
       try {
         const fetchedMessages = await fetchMessages(response.chat_id);
+        const receivedActionTypes = receivedActions.map((action) => action.type);
         const actionIsInHistory =
-          response.action !== null &&
-          response.action !== undefined &&
-          fetchedMessages.some(
-            (message) =>
-              message.type === 'action' &&
-              typeof message.content !== 'string' &&
-              message.content.type === response.action?.type,
+          receivedActionTypes.length > 0 &&
+          fetchedMessages.some((historyMessage) => {
+            const historyActions = getChatActions(
+              historyMessage.actions?.length
+                ? historyMessage.actions
+                : historyMessage.content,
+            );
+            return historyActions.some((action) =>
+              action.type !== undefined &&
+              receivedActionTypes.includes(action.type),
+            );
+          });
+        const userMessageIsInHistory =
+          !!message &&
+          fetchedMessages.some((historyMessage) =>
+            historyMessage.role === 'user' &&
+            typeof historyMessage.content === 'string' &&
+            historyMessage.content.trim() === message,
           );
         setPendingExchanges((current) => {
           if (
-            actionIsInHistory ||
-            (!receivedContactAction && !receivedFlowchartAction)
+            !receivedActions.length ||
+            (actionIsInHistory && userMessageIsInHistory)
           ) {
             return current.filter((exchange) => exchange.key !== exchangeKey);
           }
-          return current.map((exchange) =>
-            exchange.key === exchangeKey
-              ? {
-                  ...exchange,
-                  userMessage: '',
-                  assistantResponse: undefined,
-                  image: undefined,
-                  contactAction: receivedContactAction ?? undefined,
-                  flowchartAction: receivedFlowchartAction ?? undefined,
-                }
-              : exchange,
-          );
+          return current;
         });
       } catch {
         showToast(
@@ -440,8 +408,6 @@ export default function ChatLayout() {
             <ChatMessageList
               messages={activeMessages}
               pendingExchanges={activePendingExchanges}
-              inputAction={inputAction}
-              inputActionKey={inputActionKey}
               isSending={isSending}
               onSubmitAction={(message) => {
                 void handleSend(message);
@@ -459,7 +425,6 @@ export default function ChatLayout() {
             value={draft}
             isSending={isSending}
             isPickingImage={isPickingImage}
-            isDisabled={inputAction !== null}
             selectedImage={selectedImage}
             onChangeText={setDraft}
             onSelectImage={(source) => {

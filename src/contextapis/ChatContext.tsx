@@ -24,7 +24,8 @@ export type ChatMessage = {
   id: string;
   chat_id: string;
   role: string;
-  content: string | ChatAction;
+  content: string | ChatAction[];
+  actions?: ChatAction[];
   created_at: string;
   sequence: number;
   type?: string;
@@ -110,13 +111,23 @@ export type ChatFlowchartAction = ChatAction & {
   steps: ChatFlowchartStep[];
 };
 
+export type ChatPetitionDraftAction = ChatAction & {
+  type: 'petition_draft';
+  authority_title: string;
+  subject: string;
+  petition_body: string;
+  placeholders: string[];
+  portal_url: string;
+};
+
 export type SendMessageResponse = {
   success: true;
   response: string;
   summary: string;
   metrics: ChatMetrics;
   chat_id: string;
-  action?: ChatAction | null;
+  actions: ChatAction[];
+  attachments?: ChatAttachment[];
 };
 
 export type ChatProvider = {

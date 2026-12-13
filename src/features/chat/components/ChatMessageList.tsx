@@ -10,29 +10,34 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Markdown from 'react-native-markdown-display';
 
 import { Colors } from '@/constants/colors';
 import type {
+  ChatAction,
   ChatAttachment,
-  ChatContactFormAction,
-  ChatFlowchartAction,
   ChatImageInput,
-  ChatInputAction,
   ChatMessage,
 } from '@/contextapis/ChatContext';
 
 import ChatContactForm from './ChatContactForm';
 import ChatFlowchart from './ChatFlowchart';
 import ChatActionInput from './ChatActionInput';
-import { getContactFormAction, getFlowchartAction, getInputAction } from '../chatActions';
+import ChatPetitionDraft from './ChatPetitionDraft';
+import {
+  getChatActions,
+  getContactFormAction,
+  getFlowchartAction,
+  getInputAction,
+  getPetitionDraftAction,
+} from '../chatActions';
 
 export type PendingExchange = {
   key: string;
   chatId: string | null;
   userMessage: string;
   assistantResponse?: string;
-  contactAction?: ChatContactFormAction;
-  flowchartAction?: ChatFlowchartAction;
+  actions?: ChatAction[];
   image?: ChatImageInput;
   createdAt: string;
 };
@@ -40,8 +45,6 @@ export type PendingExchange = {
 type ChatMessageListProps = {
   messages: ChatMessage[];
   pendingExchanges: PendingExchange[];
-  inputAction: ChatInputAction | null;
-  inputActionKey: number;
   isSending: boolean;
   onSubmitAction: (message: string) => void;
   isNewChat: boolean;
@@ -80,7 +83,11 @@ function MessageBubble({
   }
 
   return (
-    <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
+    <View
+      style={[
+        styles.messageRow,
+        isUser ? styles.userMessageRow : styles.assistantMessageRow,
+      ]}>
       {!isUser ? (
         <View style={styles.assistantMark}>
           <Ionicons name="sparkles" size={14} color={Colors.active} />
@@ -97,7 +104,10 @@ function MessageBubble({
           </Pressable>
         ))}
         {content ? (
-          <Text style={[styles.messageText, isUser && styles.userMessageText]}>{content}</Text>
+          <Markdown
+            style={isUser ? userMarkdownStyle : assistantMarkdownStyle}>
+            {content}
+          </Markdown>
         ) : null}
         <Text style={[styles.messageTime, isUser && styles.userMessageTime]}>
           {formatMessageTime(createdAt)}
@@ -107,19 +117,39 @@ function MessageBubble({
   );
 }
 
-function ActionMessage({ message }: { message: ChatMessage }) {
-  if (getInputAction(message.content)) {
-    return null;
+function ActionCard({
+  action,
+  isSending,
+  onSubmit,
+}: {
+  action: ChatAction;
+  isSending: boolean;
+  onSubmit: (message: string) => void;
+}) {
+  const inputAction = getInputAction(action);
+  if (inputAction) {
+    return (
+      <ChatActionInput
+        action={inputAction}
+        isSending={isSending}
+        onSubmit={onSubmit}
+      />
+    );
   }
 
-  const flowchartAction = getFlowchartAction(message.content);
+  const flowchartAction = getFlowchartAction(action);
   if (flowchartAction) {
     return <ChatFlowchart action={flowchartAction} />;
   }
 
-  const contactFormAction = getContactFormAction(message.content);
+  const contactFormAction = getContactFormAction(action);
   if (contactFormAction) {
     return <ChatContactForm action={contactFormAction} />;
+  }
+
+  const petitionDraftAction = getPetitionDraftAction(action);
+  if (petitionDraftAction) {
+    return <ChatPetitionDraft action={petitionDraftAction} />;
   }
 
   return (
@@ -132,11 +162,46 @@ function ActionMessage({ message }: { message: ChatMessage }) {
   );
 }
 
+function ActionMessage({
+  message,
+  isSending,
+  onSubmit,
+}: {
+  message: ChatMessage;
+  isSending: boolean;
+  onSubmit: (message: string) => void;
+}) {
+  const actions = getChatActions(
+    message.actions?.length ? message.actions : message.content,
+  );
+  if (!actions.length) {
+    return (
+      <View style={styles.unsupportedAction}>
+        <Ionicons name="information-circle-outline" size={17} color={Colors.secondaryText} />
+        <Text style={styles.unsupportedActionText}>
+          Bu etkileşimli içerik bu sürümde görüntülenemiyor.
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.actionList}>
+      {actions.map((action, index) => (
+        <ActionCard
+          key={`${message.id}-${action.type}-${index}`}
+          action={action}
+          isSending={isSending}
+          onSubmit={onSubmit}
+        />
+      ))}
+    </View>
+  );
+}
+
 export default function ChatMessageList({
   messages,
   pendingExchanges,
-  inputAction,
-  inputActionKey,
   isSending,
   onSubmitAction,
   isNewChat,
@@ -191,9 +256,16 @@ export default function ChatMessageList({
             </View>
           )
         }
-        renderItem={({ item }) =>
-          item.type === 'action' ? (
-            <ActionMessage message={item} />
+        renderItem={({ item }) => {
+          const itemActions = getChatActions(
+            item.actions?.length ? item.actions : item.content,
+          );
+          return item.type === 'action' || itemActions.length ? (
+            <ActionMessage
+              message={item}
+              isSending={isSending}
+              onSubmit={onSubmitAction}
+            />
           ) : (
             <MessageBubble
               role={item.role}
@@ -202,10 +274,11 @@ export default function ChatMessageList({
               attachments={item.attachments}
               onPressImage={setImageToPreview}
             />
-          )
+          );
+        }
         }
         ListFooterComponent={
-          pendingExchanges.length || inputAction ? (
+          pendingExchanges.length ? (
             <View>
               {pendingExchanges.length ? (
                 <View style={styles.pendingContainer}>
@@ -227,7 +300,7 @@ export default function ChatMessageList({
                           createdAt={exchange.createdAt}
                           onPressImage={setImageToPreview}
                         />
-                      ) : !exchange.contactAction && !exchange.flowchartAction ? (
+                      ) : !exchange.actions?.length ? (
                         <View style={styles.thinkingRow}>
                           <View style={styles.assistantMark}>
                             <Ionicons name="sparkles" size={14} color={Colors.active} />
@@ -236,29 +309,21 @@ export default function ChatMessageList({
                           <Text style={styles.thinkingText}>Yanıt hazırlanıyor</Text>
                         </View>
                       ) : null}
-                      {exchange.contactAction ? (
-                        <ChatContactForm
-                          key={`${exchange.key}-contact-form`}
-                          action={exchange.contactAction}
-                        />
-                      ) : null}
-                      {exchange.flowchartAction ? (
-                        <ChatFlowchart
-                          key={`${exchange.key}-flowchart`}
-                          action={exchange.flowchartAction}
-                        />
+                      {exchange.actions?.length ? (
+                        <View style={styles.actionList}>
+                          {exchange.actions.map((action, index) => (
+                            <ActionCard
+                              key={`${exchange.key}-${action.type}-${index}`}
+                              action={action}
+                              isSending={isSending}
+                              onSubmit={onSubmitAction}
+                            />
+                          ))}
+                        </View>
                       ) : null}
                     </View>
                   ))}
                 </View>
-              ) : null}
-              {inputAction ? (
-                <ChatActionInput
-                  key={inputActionKey}
-                  action={inputAction}
-                  isSending={isSending}
-                  onSubmit={onSubmitAction}
-                />
               ) : null}
             </View>
           ) : (
@@ -298,6 +363,108 @@ export default function ChatMessageList({
     </>
   );
 }
+
+const assistantMarkdownStyle = {
+  body: {
+    color: Colors.text,
+    fontSize: 15,
+    lineHeight: 23,
+  },
+  paragraph: {
+    marginTop: 0,
+    marginBottom: 6,
+  },
+  strong: {
+    fontWeight: '700',
+  },
+  em: {
+    fontStyle: 'italic',
+  },
+  link: {
+    color: Colors.active,
+  },
+  code_inline: {
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    backgroundColor: Colors.softSurface,
+  },
+  fence: {
+    borderRadius: 8,
+    backgroundColor: Colors.softSurface,
+  },
+  code_block: {
+    borderRadius: 8,
+    backgroundColor: Colors.softSurface,
+  },
+  blockquote: {
+    borderLeftWidth: 3,
+    marginVertical:4,
+    borderLeftColor: Colors.border,
+    backgroundColor: Colors.softSurface,
+    borderRadius:5,
+    paddingVertical:5
+  },
+  bullet_list: { 
+    marginBottom: 6 
+  }, 
+  ordered_list: { 
+    marginBottom: 6 
+  },
+  list_item: { 
+    marginBottom: 3
+  }
+};
+
+const userMarkdownStyle = {
+  body: {
+    color: Colors.background,
+    fontSize: 15,
+    lineHeight: 23,
+  },
+  paragraph: {
+    marginTop: 0,
+    marginBottom: 6,
+  },
+  strong: {
+    fontWeight: '700',
+  },
+  em: {
+    fontStyle: 'italic',
+  },
+  link: {
+    color: Colors.background,
+    textDecorationLine: 'underline',
+  },
+  code_inline: {
+    color: Colors.background,
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255, 252, 247, 0.16)',
+  },
+  fence: {
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 252, 247, 0.16)',
+  },
+  code_block: {
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 252, 247, 0.16)',
+  },
+  blockquote: {
+    borderLeftWidth: 3,
+    borderLeftColor: 'rgba(255, 252, 247, 0.55)',
+    backgroundColor: 'rgba(255, 252, 247, 0.10)',
+  },
+  bullet_list: { 
+    marginBottom: 6 
+  }, 
+  ordered_list: { 
+    marginBottom: 6 
+  },
+  list_item: { 
+    marginBottom: 3
+  }
+
+};
 
 const styles = StyleSheet.create({
   content: {
@@ -345,25 +512,27 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   messageRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 9,
+    alignItems: 'flex-start',
     marginBottom: 18,
   },
   userMessageRow: {
+    alignItems: 'flex-end',
     justifyContent: 'flex-end',
+  },
+  assistantMessageRow: {
+    alignSelf: 'stretch',
   },
   assistantMark: {
     width: 28,
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 3,
+    marginBottom: 6,
     borderRadius: 10,
     backgroundColor: Colors.softSurface,
   },
   messageBubble: {
-    maxWidth: '84%',
+    maxWidth: '92%',
     minWidth: 74,
     paddingHorizontal: 15,
     paddingTop: 12,
@@ -371,19 +540,16 @@ const styles = StyleSheet.create({
     borderRadius: 19,
   },
   assistantBubble: {
+    maxWidth: '92%',
     borderWidth: 1,
     borderColor: Colors.border,
     borderBottomLeftRadius: 6,
     backgroundColor: Colors.surface,
   },
   userBubble: {
+    maxWidth: '84%',
     borderBottomRightRadius: 6,
     backgroundColor: Colors.active,
-  },
-  messageText: {
-    color: Colors.text,
-    fontSize: 15,
-    lineHeight: 23,
   },
   messageImage: {
     width: 220,
@@ -391,9 +557,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     borderRadius: 12,
     backgroundColor: Colors.softSurface,
-  },
-  userMessageText: {
-    color: Colors.background,
   },
   messageTime: {
     alignSelf: 'flex-end',
@@ -407,11 +570,13 @@ const styles = StyleSheet.create({
   pendingContainer: {
     paddingBottom: 2,
   },
+  actionList: {
+    gap: 10,
+  },
   unsupportedAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginLeft: 37,
     marginBottom: 18,
     padding: 12,
     borderWidth: 1,
