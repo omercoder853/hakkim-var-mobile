@@ -1,4 +1,4 @@
-import { BASE_URL } from '../constants/ApiConfig';
+import { BASE_URL, ENDPOINTS } from '../constants/ApiConfig';
 import { STORAGE_KEYS } from '../constants/StorageKeys';
 import { storage } from '../../storage/storage';
 
@@ -6,6 +6,7 @@ type RequestOptions = Omit<RequestInit, 'headers' | 'signal'> & {
   headers?: Record<string, string>;
   contentType?: string | null;
   authenticated?: boolean;
+  isRetry?: boolean;
 };
 
 export type ApiResponse<T = unknown> = {
@@ -16,11 +17,161 @@ export type ApiResponse<T = unknown> = {
 };
 
 const TIMEOUT = 50_000;
+type AuthLifecycleHandlers = {
+  onSessionExpired: () => void;
+  onUserUpdated: (user: unknown) => void;
+};
+
+let authLifecycleHandlers: AuthLifecycleHandlers | null = null;
+let refreshRequest: Promise<boolean> | null = null;
+let isSessionInvalidated = false;
+
+export function registerAuthLifecycleHandlers(handlers: AuthLifecycleHandlers): () => void {
+  authLifecycleHandlers = handlers;
+  return () => {
+    if (authLifecycleHandlers === handlers) {
+      authLifecycleHandlers = null;
+    }
+  };
+}
+
+export function resetAuthenticationState(): void {
+  isSessionInvalidated = false;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseRefreshedSession(value: unknown): {
+  accessToken: string;
+  refreshToken: string;
+  user: {
+    id: string;
+    email: string;
+    full_name: string | null;
+    age: number | null;
+    gender: string | null;
+  };
+} | null {
+  if (!isRecord(value) || !isRecord(value.user)) {
+    return null;
+  }
+  const { access_token: accessToken, refresh_token: refreshToken, user } = value;
+  if (
+    typeof accessToken !== 'string' ||
+    !accessToken ||
+    typeof refreshToken !== 'string' ||
+    !refreshToken ||
+    typeof user.id !== 'string' ||
+    typeof user.email !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    accessToken,
+    refreshToken,
+    user: {
+      id: user.id,
+      email: user.email,
+      full_name: typeof user.full_name === 'string' ? user.full_name : null,
+      age: typeof user.age === 'number' ? user.age : null,
+      gender: typeof user.gender === 'string' ? user.gender : null,
+    },
+  };
+}
+
+async function invalidateSession(): Promise<void> {
+  if (isSessionInvalidated) {
+    return;
+  }
+  isSessionInvalidated = true;
+  if (!(await storage.clearSession())) {
+    console.error('[ApiClient] Failed to clear the expired authentication session.');
+  }
+  if (authLifecycleHandlers) {
+    authLifecycleHandlers.onSessionExpired();
+  } else {
+    console.error('[ApiClient] No auth lifecycle handler is registered for session expiry.');
+  }
+}
+
+async function performRefresh(): Promise<boolean> {
+  const refreshToken = await storage.getSecure(STORAGE_KEYS.SECURE.REFRESH_TOKEN);
+  if (!refreshToken) {
+    return false;
+  }
+
+  const result = await request(
+    ENDPOINTS.refresh,
+    {
+      method: 'POST',
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      authenticated: false,
+      isRetry: true,
+    },
+  );
+  if (!result.ok) {
+    console.error('[ApiClient] Token refresh request failed.', {
+      status: result.status,
+      error: result.error,
+    });
+    return false;
+  }
+
+  const session = parseRefreshedSession(result.data);
+  if (!session) {
+    console.error('[ApiClient] Token refresh returned an invalid session payload.');
+    return false;
+  }
+
+  const [accessTokenSaved, refreshTokenSaved, userSaved] = await Promise.all([
+    storage.setSecure(STORAGE_KEYS.SECURE.ACCESS_TOKEN, session.accessToken),
+    storage.setSecure(STORAGE_KEYS.SECURE.REFRESH_TOKEN, session.refreshToken),
+    storage.set(STORAGE_KEYS.SESSION.USER, session.user),
+  ]);
+  if (!accessTokenSaved || !refreshTokenSaved || !userSaved) {
+    console.error('[ApiClient] Failed to persist the refreshed authentication session.');
+    return false;
+  }
+
+  authLifecycleHandlers?.onUserUpdated(session.user);
+  return true;
+}
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshRequest) {
+    refreshRequest = (async () => {
+      const refreshed = await performRefresh();
+      if (!refreshed) {
+        await invalidateSession();
+      }
+      return refreshed;
+    })().finally(() => {
+      refreshRequest = null;
+    });
+  }
+  return refreshRequest;
+}
 
 async function request(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT);
-  const { contentType = 'application/json', authenticated = true, ...requestOptions } = options;
+  const {
+    contentType = 'application/json',
+    authenticated = true,
+    isRetry = false,
+    ...requestOptions
+  } = options;
+  if (authenticated && isSessionInvalidated) {
+    clearTimeout(timer);
+    return {
+      ok: false,
+      status: 401,
+      data: null,
+      error: 'The authentication session has expired.',
+    };
+  }
   const accessToken = authenticated
     ? await storage.getSecure(STORAGE_KEYS.SECURE.ACCESS_TOKEN)
     : null;
@@ -47,11 +198,19 @@ async function request(endpoint: string, options: RequestOptions = {}): Promise<
       }
     }
 
-    return {
+    const result: ApiResponse = {
       ok: response.ok,
       status: response.status,
       data,
     };
+    if (response.status === 401 && authenticated) {
+      if (isRetry) {
+        await invalidateSession();
+      } else if (await refreshSession()) {
+        return request(endpoint, { ...options, isRetry: true });
+      }
+    }
+    return result;
   } catch (error) {
     const isTimeout =
       typeof error === 'object' &&

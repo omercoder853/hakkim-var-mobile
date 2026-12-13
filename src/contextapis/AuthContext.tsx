@@ -10,7 +10,12 @@ import {
 
 import { ENDPOINTS } from '@/constants/ApiConfig';
 import { STORAGE_KEYS } from '@/constants/StorageKeys';
-import { apiClient, type ApiResponse } from '@/services/ApiClient';
+import {
+  apiClient,
+  registerAuthLifecycleHandlers,
+  resetAuthenticationState,
+  type ApiResponse,
+} from '@/services/ApiClient';
 import { storage } from '../../storage/storage';
 import { router } from 'expo-router';
 
@@ -163,6 +168,25 @@ export function AuthContextProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(
+    () =>
+      registerAuthLifecycleHandlers({
+        onSessionExpired: () => {
+          setUser(null);
+          router.replace('/login');
+        },
+        onUserUpdated: (value) => {
+          const updatedUser = parseUser(value);
+          if (!updatedUser) {
+            console.error('[AuthContext] Refreshed session contained an invalid user.');
+            return;
+          }
+          setUser(updatedUser);
+        },
+      }),
+    [],
+  );
+
   const login = useCallback(async (email: string, password: string) => {
     const result = await apiClient.post(
       ENDPOINTS.login,
@@ -177,6 +201,7 @@ export function AuthContextProvider({ children }: { children: ReactNode }) {
     }
 
     await persistSession(session);
+    resetAuthenticationState();
     setUser(session.user);
     return session.user;
   }, []);
