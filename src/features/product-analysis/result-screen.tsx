@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
   Modal,
@@ -13,10 +14,69 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
-import { parseProductAnalysisResponse } from '@/features/product-analysis/types';
+import {
+  parseProductAnalysisResponse,
+  type ProductAnalysisResponse,
+} from '@/features/product-analysis/types';
 
 type ProductImage = { label: string; uri: string };
 type NutriScoreGrade = keyof typeof Colors.nutriScore;
+
+function buildProductChatMessage(result: ProductAnalysisResponse) {
+  const { data } = result;
+  const details = [`Ürün: ${data.product_name}`];
+  if (data.brand?.trim()) {
+    details.push(`Marka: ${data.brand.trim()}`);
+  }
+  if (data.quantity?.trim()) {
+    details.push(`Miktar: ${data.quantity.trim()}`);
+  }
+
+  const ingredients = data.ingredients?.raw_text?.trim() || data.ingredients?.items?.join(', ');
+  if (ingredients) {
+    details.push(`İçindekiler: ${ingredients}`);
+  }
+
+  const nutrition = data.nutrition;
+  if (typeof nutrition?.energy_kcal_100g === 'number') {
+    details.push(`Enerji: ${nutrition.energy_kcal_100g} kcal / 100 g`);
+  }
+  if (typeof nutrition?.sugars_100g === 'number') {
+    details.push(`Şeker: ${nutrition.sugars_100g} g / 100 g`);
+  } else if (typeof nutrition?.label_values?.sugars?.value === 'number') {
+    const sugar = nutrition.label_values.sugars;
+    const sugarUnit =
+      sugar.unit || `g / ${nutrition.label_basis || '100 g'}`;
+    details.push(`Şeker: ${sugar.value} ${sugarUnit}`);
+  }
+  if (typeof nutrition?.added_sugars_100g === 'number') {
+    details.push(`İlave şeker: ${nutrition.added_sugars_100g} g / 100 g`);
+  }
+  if (typeof nutrition?.added_sugars_serving === 'number') {
+    details.push(`Porsiyonda ilave şeker: ${nutrition.added_sugars_serving} g`);
+  }
+
+  const nutriScore = data.health_scores?.nutriscore_grade?.trim().toUpperCase();
+  if (nutriScore) {
+    details.push(`Nutri-Score: ${nutriScore}`);
+  }
+  if (data.health_scores?.nutriscore_description?.trim()) {
+    details.push(`Nutri-Score açıklaması: ${data.health_scores.nutriscore_description.trim()}`);
+  }
+  if (data.health_scores?.nova_group !== null && data.health_scores?.nova_group !== undefined) {
+    details.push(`NOVA grubu: ${data.health_scores.nova_group}`);
+  }
+  if (data.health_scores?.nova_description?.trim()) {
+    details.push(`NOVA açıklaması: ${data.health_scores.nova_description.trim()}`);
+  }
+
+  const lines = [
+    'Bu ürünün içindekilerini ve besin değerlerini sade bir dille yorumlar mısın? Nutri-Score ve NOVA bilgisinin ne anlama geldiğini açıkla; yalnızca verilen bilgilere dayan ve kesin olmayan noktaları belirt.',
+    '',
+    ...details,
+  ];
+  return lines.join('\n');
+}
 
 function getNutriScoreColors(grade?: string) {
   if (grade && Object.prototype.hasOwnProperty.call(Colors.nutriScore, grade)) {
@@ -46,6 +106,7 @@ export default function ProductAnalysisResultScreen() {
   const { result: serializedResult } = useLocalSearchParams<{ result?: string }>();
   const result = parseProductAnalysisResponse(serializedResult);
   const [selectedImage, setSelectedImage] = useState<ProductImage | null>(null);
+  const [chatLaunchCount, setChatLaunchCount] = useState(0);
 
   if (!result) {
     return (
@@ -68,6 +129,17 @@ export default function ProductAnalysisResultScreen() {
   }
 
   const { data } = result;
+  const openAssistant = () => {
+    const nextLaunchCount = chatLaunchCount + 1;
+    setChatLaunchCount(nextLaunchCount);
+    router.push({
+      pathname: '/chat',
+      params: {
+        initialMessage: buildProductChatMessage(result),
+        initialMessageId: `${data.barcode}-${nextLaunchCount}`,
+      },
+    });
+  };
   const frontImageUrl = data.images?.front_url;
   const grade = data.health_scores?.nutriscore_grade?.trim().toUpperCase();
   const scoreColors = getNutriScoreColors(grade);
@@ -300,6 +372,29 @@ export default function ProductAnalysisResultScreen() {
             </View>
           </View>
         )}
+
+        <View style={styles.assistantCard}>
+          <View style={styles.assistantCardHeader}>
+            <View style={styles.assistantIcon}>
+              <Ionicons name="sparkles" size={19} color={Colors.modules.productAnalysis.accent} />
+            </View>
+            <View style={styles.assistantCopy}>
+              <Text style={styles.assistantTitle}>
+                Bu ürün hakkında daha fazlasını öğrenmek ister misin?
+              </Text>
+              <Text style={styles.assistantDescription}>
+                Ürün bilgilerini asistanla birlikte değerlendirebilirsin.
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={openAssistant}
+            style={({ pressed }) => [styles.assistantButton, pressed && styles.assistantButtonPressed]}>
+            <Text style={styles.assistantButtonText}>Asistanla konuş</Text>
+            <Ionicons name="arrow-forward" size={17} color={Colors.background} />
+          </Pressable>
+        </View>
       </ScrollView>
 
       <Modal
@@ -666,6 +761,60 @@ const styles = StyleSheet.create({
   safetyDescription: {
     color: Colors.secondaryText,
     fontSize: 13,
+  },
+  assistantCard: {
+    marginTop: 24,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.modules.productAnalysis.accent,
+    borderRadius: 18,
+    backgroundColor: Colors.modules.productAnalysis.tint,
+  },
+  assistantCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  assistantIcon: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 13,
+    backgroundColor: Colors.surface,
+  },
+  assistantCopy: {
+    flex: 1,
+  },
+  assistantTitle: {
+    color: Colors.text,
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  assistantDescription: {
+    marginTop: 4,
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  assistantButton: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    marginTop: 14,
+    borderRadius: 13,
+    backgroundColor: Colors.modules.productAnalysis.accent,
+  },
+  assistantButtonText: {
+    color: Colors.background,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  assistantButtonPressed: {
+    opacity: 0.78,
   },
   imageModal: {
     flex: 1,

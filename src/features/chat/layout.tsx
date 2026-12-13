@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -34,7 +34,15 @@ import { useFeedback } from '@/contextapis/FeedbackContext';
 const WIDE_LAYOUT_BREAKPOINT = 860;
 
 export default function ChatLayout() {
-  const { chatId: routeChatId } = useLocalSearchParams<{ chatId?: string }>();
+  const {
+    chatId: routeChatId,
+    initialMessage: routeInitialMessage,
+    initialMessageId: routeInitialMessageId,
+  } = useLocalSearchParams<{
+    chatId?: string;
+    initialMessage?: string;
+    initialMessageId?: string;
+  }>();
   const { width } = useWindowDimensions();
   const isWideLayout = width >= WIDE_LAYOUT_BREAKPOINT;
   const drawerWidth = Math.min(width * 0.88, 360);
@@ -60,6 +68,7 @@ export default function ChatLayout() {
   const [inputActionKey, setInputActionKey] = useState(0);
   const [selectedImage, setSelectedImage] = useState<ChatImageInput | null>(null);
   const [pendingExchanges, setPendingExchanges] = useState<PendingExchange[]>([]);
+  const handledInitialMessage = useRef<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isPickingImage, setIsPickingImage] = useState(false);
   const [loadingChatId, setLoadingChatId] = useState<string | null>(() =>
@@ -217,14 +226,19 @@ export default function ChatLayout() {
     }
   };
 
-  const handleSend = async (messageOverride?: string) => {
+  const handleSend = useCallback(async (messageOverride?: string, forceNewChat = false) => {
     const message = (messageOverride ?? draft).trim();
     const image = messageOverride === undefined ? selectedImage ?? undefined : undefined;
     if ((!message && !image) || isSending) {
       return;
     }
 
-    const requestedChatId = activeChatId;
+    const requestedChatId = forceNewChat ? null : activeChatId;
+    if (forceNewChat) {
+      setActiveChatId(null);
+      setInputAction(null);
+      setSelectedImage(null);
+    }
     const exchangeKey = `${Date.now()}-${Math.random()}`;
     const createdAt = new Date().toISOString();
     setDraft('');
@@ -322,7 +336,7 @@ export default function ChatLayout() {
       setPendingExchanges((current) =>
         current.filter((exchange) => exchange.key !== exchangeKey),
       );
-      if (messageOverride === undefined) {
+      if (messageOverride === undefined || forceNewChat) {
         setDraft(message);
       }
       if (error instanceof ChatRequestError && error.status === 503) {
@@ -337,7 +351,34 @@ export default function ChatLayout() {
     } finally {
       setIsSending(false);
     }
-  };
+  }, [
+    activeChatId,
+    draft,
+    fetchMessages,
+    isSending,
+    selectedImage,
+    sendMessage,
+    showToast,
+  ]);
+
+  useEffect(() => {
+    if (typeof routeInitialMessage !== 'string' || !routeInitialMessage.trim()) {
+      return;
+    }
+    if (isSending) {
+      return;
+    }
+
+    const messageId =
+      typeof routeInitialMessageId === 'string'
+        ? routeInitialMessageId
+        : routeInitialMessage;
+    if (handledInitialMessage.current === messageId) {
+      return;
+    }
+    handledInitialMessage.current = messageId;
+    void handleSend(routeInitialMessage, true);
+  }, [handleSend, isSending, routeInitialMessage, routeInitialMessageId]);
 
   const sidebarProps = {
     chats,
