@@ -1,0 +1,402 @@
+[
+  {
+    "No": 1,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Fiş veya fatura alma hakkı",
+    "Aciklama": "Satıcıdan alışverişe ilişkin fiş veya fatura gibi ödeme belgesini isteyin; belge uyuşmazlıkta alışverişinizi kanıtlamaya yardımcı olur.",
+    "Yasal_Dayanak": "213 sayılı Vergi Usul Kanunu; 6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "VUK m.232: Fatura düzenleme yükümlülüğünün kapsamı. Tüketici işlemlerinde belgeyi saklamak ispat açısından önemlidir."
+  },
+  {
+    "No": 2,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Ayıplı ürün satın alma",
+    "Aciklama": "Ürün bozuk, eksik veya tanıtımında belirtilen özelliklerden farklıysa ayıplı mal hükümlerinden yararlanabilirsiniz.",
+    "Yasal_Dayanak": "6502 sayılı Tüketicinin Korunması Hakkında Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.8: Ayıplı malın tanımı."
+  },
+  {
+    "No": 3,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Ayıplı üründe seçimlik haklar",
+    "Aciklama": "Ayıplı ürün durumunda sözleşmeden dönme, bedel indirimi, ücretsiz onarım veya ürünün ayıpsız misliyle değiştirilmesini talep edebilirsiniz.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.11/1: Tüketicinin seçimlik hakları."
+  },
+  {
+    "No": 4,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Garanti kapsamında ücretsiz onarım",
+    "Aciklama": "Garanti kapsamındaki arızalarda, yasal şartlar çerçevesinde ücretsiz onarım talep edebilirsiniz.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Garanti Belgesi Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.56; Garanti Belgesi Yönetmeliği m.9 ve ilgili hükümler."
+  },
+  {
+    "No": 5,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Garanti süresi",
+    "Aciklama": "Garanti süresi ürünün niteliğine ve ilgili mevzuata göre belirlenir; garanti belgesi kapsamındaki birçok ürün için asgari süre iki yıldır.",
+    "Yasal_Dayanak": "Garanti Belgesi Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.6 ve Yönetmelik ekindeki ürün listesi; süre ürün grubuna göre kontrol edilmelidir."
+  },
+  {
+    "No": 6,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Tamirde geçen sürenin garantiye eklenmesi",
+    "Aciklama": "Garanti kapsamındaki ürünün arızasının giderilmesi için geçen süre garanti süresine eklenir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Garanti Belgesi Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.56/3 ve Garanti Belgesi Yönetmeliği m.9."
+  },
+  {
+    "No": 7,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "İlk altı ayda ortaya çıkan ayıp",
+    "Aciklama": "Teslimden itibaren ilk altı ay içinde ortaya çıkan ayıbın teslim tarihinde mevcut olduğu kabul edilir; aksini kural olarak satıcı ispatlar.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.10/1: Ayıplı malda ispat yükü."
+  },
+  {
+    "No": 8,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Ayıplı üründe talep hakkı",
+    "Aciklama": "Kanundaki seçimlik haklardan birini kullanabilirsiniz. Satıcı, tercih edilen talebi kanundaki koşullar çerçevesinde yerine getirmelidir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.11/1-2: Seçimlik haklar ve sorumlular."
+  },
+  {
+    "No": 9,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "İkinci el ürünlerde tüketici hakları",
+    "Aciklama": "Tüketici işlemi kapsamında alınan ikinci el ürünlerde de ayıplı mala ilişkin koruma vardır; bazı sorumluluk süreleri farklıdır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.12/2: İkinci el satışlarda ayıplı maldan sorumluluk süresi."
+  },
+  {
+    "No": 10,
+    "Kategori": "Alışveriş ve Tüketici Hakları",
+    "Baslik": "Ürün reklamındaki özellikler",
+    "Aciklama": "Ürünün reklam, ilan, etiket veya tanıtımında belirtilen özellikleri taşımaması şartlarına göre ayıplı mal sayılabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.8/2: Tanıtım ve reklamlarda belirtilen özellikleri taşımayan mallar."
+  },
+  {
+    "No": 11,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "İnternet alışverişinde 14 günlük cayma hakkı",
+    "Aciklama": "Mesafeli satışlarda tüketici, kural olarak malı teslim aldığı tarihten itibaren 14 gün içinde gerekçe göstermeden cayabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.48; Yönetmelik m.9/1-2."
+  },
+  {
+    "No": 12,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Cayma hakkı için gerekçe gösterme zorunluluğu yoktur",
+    "Aciklama": "Cayma hakkının geçerli olduğu mesafeli sözleşmede gerekçe göstermeden ve cezai şart ödemeden cayabilirsiniz.",
+    "Yasal_Dayanak": "Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.9/1: 14 gün içinde gerekçesiz ve cezai şartsız cayma."
+  },
+  {
+    "No": 13,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Ürün teslim edilmeden cayma",
+    "Aciklama": "Mesafeli satışlarda ürün teslim edilmeden önce de cayma hakkınızı kullanabilirsiniz.",
+    "Yasal_Dayanak": "Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.9/2: Mal tesliminden önce de cayma hakkı kullanılabilir."
+  },
+  {
+    "No": 14,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "İade hakkının istisnaları",
+    "Aciklama": "Kişiye özel hazırlanan mallar, çabuk bozulabilen ürünler ve mevzuatta sayılan diğer istisnalarda cayma hakkı kullanılamayabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.48; Yönetmelik m.15: Cayma hakkının istisnaları."
+  },
+  {
+    "No": 15,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Satış öncesi bilgilendirme",
+    "Aciklama": "Satıcı; ürün veya hizmetin temel özellikleri, toplam fiyat, ek masraflar, kimliği ve cayma hakkı gibi konularda ön bilgilendirme yapmalıdır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.48; Yönetmelik m.5-6: Ön bilgilendirme yükümlülüğü."
+  },
+  {
+    "No": 16,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Ürünün teslim süresi",
+    "Aciklama": "Özel olarak hazırlanan mallar hariç, mesafeli satışta teslim süresi taahhüt edilen süreyi aşamaz ve her hâlükârda 30 günü geçemez.",
+    "Yasal_Dayanak": "Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.16/1: Sözleşmenin ifası ve teslimat."
+  },
+  {
+    "No": 17,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Teslimata kadar kayıp ve hasar sorumluluğu",
+    "Aciklama": "Ürün tüketiciye veya tüketicinin belirlediği üçüncü kişiye teslim edilene kadar oluşan kayıp ve hasardan kural olarak satıcı sorumludur; tüketicinin seçtiği taşıyıcı istisnası olabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.48 ve Yönetmelik m.17: Teslimat ve risk hükümleri; somut olaya göre değerlendirilir."
+  },
+  {
+    "No": 18,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Cayma bildiriminin iletilmesi",
+    "Aciklama": "Cayma bildiriminizi mevzuata uygun şekilde satıcıya veya sağlayıcıya yazılı olarak ya da kalıcı veri saklayıcısıyla iletin.",
+    "Yasal_Dayanak": "Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.10: Cayma hakkının kullanılması ve bildirim."
+  },
+  {
+    "No": 19,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Cayma halinde ücret iadesi",
+    "Aciklama": "Geçerli cayma halinde tahsil edilen ödemeler, Yönetmelikteki şart ve süreler içinde iade edilmelidir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.48; Yönetmelik m.12: Cayma halinde tarafların yükümlülükleri."
+  },
+  {
+    "No": 20,
+    "Kategori": "İnternet Alışverişi ve İade",
+    "Baslik": "Ambalajı açılan ürünün iadesi",
+    "Aciklama": "Ambalajın açılması tek başına her durumda cayma hakkını ortadan kaldırmaz; ürünün niteliği, kullanım biçimi ve Yönetmelikteki istisnalar önemlidir.",
+    "Yasal_Dayanak": "Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.9 ve m.15: Cayma hakkı ve istisnaları; ürün bazında değerlendirilmelidir."
+  },
+  {
+    "No": 21,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Fiyat etiketi bulundurma",
+    "Aciklama": "Perakende satışa sunulan mallarda mevzuata uygun fiyat etiketi veya fiyat listesi bulundurulmalıdır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Fiyat Etiketi Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.54; Fiyat Etiketi Yönetmeliği m.5 ve devamı."
+  },
+  {
+    "No": 22,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Etiket ve kasa fiyatı farklılığı",
+    "Aciklama": "Etiket fiyatı ile kasa fiyatı arasında fark varsa tüketici lehine olan fiyat uygulanır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.54/2: Etiket ve kasa fiyatı arasındaki farkta tüketici lehine olan fiyat."
+  },
+  {
+    "No": 23,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Satış fiyatının açıkça gösterilmesi",
+    "Aciklama": "Tüketicinin malın satış fiyatını ve gerekli birim fiyatını görebileceği şekilde bilgilendirilmesi gerekir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Fiyat Etiketi Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.54; Fiyat Etiketi Yönetmeliği m.5-7."
+  },
+  {
+    "No": 24,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Yanıltıcı reklam yasağı",
+    "Aciklama": "Tüketiciyi aldatan veya yanıltan ticari reklamlar ve haksız ticari uygulamalar mevzuata aykırıdır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Ticari Reklam ve Haksız Ticari Uygulamalar Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.61-62; ilgili Yönetmelik hükümleri."
+  },
+  {
+    "No": 25,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Gerçek indirim gösterme zorunluluğu",
+    "Aciklama": "İndirimli satışlarda indirim öncesi fiyat ve indirim bilgileri mevzuata uygun ve gerçeğe dayanır olmalıdır.",
+    "Yasal_Dayanak": "Fiyat Etiketi Yönetmeliği; 6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "Fiyat Etiketi Yönetmeliği m.11; 6502 m.54 ve m.61."
+  },
+  {
+    "No": 26,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Reklamda vaat edilen özellikler",
+    "Aciklama": "Reklamda belirtilen özellikleri taşımayan ürün, şartlarına göre ayıplı mal hükümlerine konu olabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.8/2 ve m.61: Ayıplı mal ve ticari reklam hükümleri."
+  },
+  {
+    "No": 27,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Onaylanmayan ek hizmetler",
+    "Aciklama": "Tüketicinin açık talebi veya onayı olmadan ek bir bedel talep edilmesi mevzuata aykırı olabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.7: Sipariş edilmeyen mal veya hizmetler; somut olayın niteliğine göre."
+  },
+  {
+    "No": 28,
+    "Kategori": "Mağaza, Fiyat ve Reklam",
+    "Baslik": "Haksız sözleşme şartları",
+    "Aciklama": "Tüketiciyle müzakere edilmeden sözleşmeye konulan ve tüketici aleyhine dürüstlük kuralına aykırı dengesizlik yaratan şartlar haksız şarttır ve kesin hükümsüzdür.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.5: Haksız şartlar."
+  },
+  {
+    "No": 29,
+    "Kategori": "Abonelik ve Hizmet",
+    "Baslik": "Aboneliği sonlandırma hakkı",
+    "Aciklama": "Belirsiz süreli veya bir yıldan uzun süreli abonelik sözleşmeleri, mevzuattaki usule göre tüketici tarafından feshedilebilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Abonelik Sözleşmeleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.52/4; Abonelik Sözleşmeleri Yönetmeliği m.22 ve devamı."
+  },
+  {
+    "No": 30,
+    "Kategori": "Abonelik ve Hizmet",
+    "Baslik": "Abonelik fesih talebi",
+    "Aciklama": "Fesih bildirimi alındığında sağlayıcı, mevzuattaki süre ve yöntemlere uygun şekilde aboneliği sonlandırmalıdır.",
+    "Yasal_Dayanak": "Abonelik Sözleşmeleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.22-24: Fesih bildirimi, sona erme ve sonuçları."
+  },
+  {
+    "No": 31,
+    "Kategori": "Abonelik ve Hizmet",
+    "Baslik": "Sunulmayan hizmet için ücret",
+    "Aciklama": "Sözleşmeye veya mevzuata dayanmayan, sunulmamış bir hizmet için ücret talebi uyuşmazlık konusu olabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; ilgili sektörel mevzuat",
+    "Madde_ve_Ilgili_Hukum": "6502 m.4 ve m.13-16; ücretin dayanağı sözleşme ve sektör düzenlemeleriyle birlikte incelenmelidir."
+  },
+  {
+    "No": 32,
+    "Kategori": "Abonelik ve Hizmet",
+    "Baslik": "Ayıplı hizmette tüketici hakları",
+    "Aciklama": "Hizmet sözleşmeye uygun değilse yeniden görülmesini, ücretsiz onarımı, bedel indirimini veya sözleşmeden dönmeyi talep edebilirsiniz.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.13-16, özellikle m.15: Ayıplı hizmette seçimlik haklar."
+  },
+  {
+    "No": 33,
+    "Kategori": "Abonelik ve Hizmet",
+    "Baslik": "Taahhüt edilen hizmetin sunulması",
+    "Aciklama": "Hizmet sağlayıcısı, sözleşmede ve tanıtımında taahhüt edilen özelliklere uygun hizmet sunmalıdır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.13: Ayıplı hizmetin tanımı."
+  },
+  {
+    "No": 34,
+    "Kategori": "Abonelik ve Hizmet",
+    "Baslik": "Faturadaki ücretleri sorgulama",
+    "Aciklama": "Faturanızdaki ücretlerin açıklamasını sağlayıcıdan isteyin; ücretin sözleşmeye ve ilgili sektör düzenlemelerine uygunluğunu kontrol edin.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; ilgili sektörel mevzuat",
+    "Madde_ve_Ilgili_Hukum": "6502 m.4 ve m.5; hizmet türüne göre BTK, EPDK veya ilgili düzenlemeler."
+  },
+  {
+    "No": 35,
+    "Kategori": "Abonelik ve Hizmet",
+    "Baslik": "Cayma ve fesih arasındaki fark",
+    "Aciklama": "Abonelik sözleşmesinin feshi ile mesafeli sözleşmedeki cayma hakkı farklı hukuki yollardır; uygulanacak kural sözleşmenin türüne bağlıdır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Abonelik Sözleşmeleri Yönetmeliği; Mesafeli Sözleşmeler Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.48 ve m.52; ilgili yönetmeliklerin cayma ve fesih hükümleri."
+  },
+  {
+    "No": 36,
+    "Kategori": "Bankacılık ve Finansal Haklar",
+    "Baslik": "Banka ücretlerinin dayanağını öğrenme",
+    "Aciklama": "Bankanın tahsil ettiği ücretin sözleşmesel ve mevzuatsal dayanağını ve ücret bilgisini bankadan talep edebilirsiniz.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Finansal Tüketicilerden Alınacak Ücretler Hakkında Yönetmelik",
+    "Madde_ve_Ilgili_Hukum": "6502 m.4; Finansal Tüketicilerden Alınacak Ücretler Hakkında Yönetmelik ve ilgili TCMB düzenlemeleri."
+  },
+  {
+    "No": 37,
+    "Kategori": "Bankacılık ve Finansal Haklar",
+    "Baslik": "Yetkisiz işlemleri bankaya bildirme",
+    "Aciklama": "Bilginiz dışında yapılan kart veya hesap işlemlerini derhâl bankaya bildirin ve kartı/hesabı güvene almak için itiraz sürecini başlatın.",
+    "Yasal_Dayanak": "5464 sayılı Banka Kartları ve Kredi Kartları Kanunu; ilgili ödeme hizmetleri mevzuatı",
+    "Madde_ve_Ilgili_Hukum": "5464 m.12 ve devamı; olayın kart, hesap veya ödeme hizmeti niteliğine göre ilgili hükümler."
+  },
+  {
+    "No": 38,
+    "Kategori": "Bankacılık ve Finansal Haklar",
+    "Baslik": "Kredi sözleşmesinde bilgilendirilme",
+    "Aciklama": "Tüketici kredisi öncesinde faiz, toplam geri ödeme, ücret ve önemli sözleşme koşulları hakkında bilgilendirilmeniz gerekir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Tüketici Kredisi Sözleşmeleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.22-26; Yönetmeliğin ön bilgilendirme hükümleri."
+  },
+  {
+    "No": 39,
+    "Kategori": "Bankacılık ve Finansal Haklar",
+    "Baslik": "Krediyi erken ödeme",
+    "Aciklama": "Tüketici kredinizi vadesinden önce tamamen veya kısmen ödeyebilirsiniz; gerekli faiz indirimi mevzuata göre yapılır.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.27: Erken ödeme."
+  },
+  {
+    "No": 40,
+    "Kategori": "Bankacılık ve Finansal Haklar",
+    "Baslik": "Tüketici kredisinde cayma hakkı",
+    "Aciklama": "Tüketici kredisi sözleşmesinden, sözleşmenin kurulduğu tarihten itibaren 14 gün içinde gerekçe göstermeden cayabilirsiniz.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.24: Tüketici kredisinde cayma hakkı."
+  },
+  {
+    "No": 41,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Tüketici Hakem Heyetine ücretsiz başvuru",
+    "Aciklama": "Görev alanına giren tüketici uyuşmazlıkları için Tüketici Hakem Heyetine başvuru yapılabilir; başvurudan ücret alınmaz.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Tüketici Hakem Heyetleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.68; Tüketici Hakem Heyetleri Yönetmeliği m.11 ve ilgili hükümler."
+  },
+  {
+    "No": 42,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "e-Devlet üzerinden başvuru",
+    "Aciklama": "Tüketici Hakem Heyeti başvurusu e-Devlet üzerinden TÜBİS aracılığıyla elektronik ortamda yapılabilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; Tüketici Hakem Heyetleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.68; Tüketici Hakem Heyetleri Yönetmeliği m.11."
+  },
+  {
+    "No": 43,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Başvuruda belge sunma",
+    "Aciklama": "Fatura, fiş, garanti belgesi, sözleşme, dekont, fotoğraf ve yazışmalar iddianızı destekleyebilir.",
+    "Yasal_Dayanak": "Tüketici Hakem Heyetleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.11 ve incelemeye ilişkin hükümler: Başvuru ve bilgi-belge sunulması."
+  },
+  {
+    "No": 44,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Yetkili Tüketici Hakem Heyeti",
+    "Aciklama": "Başvuru, tüketicinin yerleşim yerindeki veya tüketici işleminin yapıldığı yerdeki yetkili heyete yapılabilir.",
+    "Yasal_Dayanak": "Tüketici Hakem Heyetleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.6: Yetki alanı ve başvurulabilecek yer."
+  },
+  {
+    "No": 45,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "2026 yılı Tüketici Hakem Heyeti parasal sınırı",
+    "Aciklama": "2026 yılında değeri 186.000 TL'nin altında bulunan uyuşmazlıklarda İl veya İlçe Tüketici Hakem Heyetleri görevlidir. Sınır her yıl değişebilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun; 2026 Parasal Sınırlar Tebliği",
+    "Madde_ve_Ilgili_Hukum": "6502 m.68; 23.12.2025 tarihli ve 33116 sayılı Resmî Gazete'de yayımlanan Tebliğ m.3."
+  },
+  {
+    "No": 46,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Parasal sınırı aşan uyuşmazlıklar",
+    "Aciklama": "Hakem heyetinin görev sınırını aşan uyuşmazlıklarda, dava şartı arabuluculuk ve tüketici mahkemesi yolu gündeme gelir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.73 ve m.73/A: Tüketici mahkemeleri ve dava şartı arabuluculuk."
+  },
+  {
+    "No": 47,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Hakem heyeti kararına itiraz",
+    "Aciklama": "Tüketici Hakem Heyeti kararına karşı tebliğ tarihinden itibaren 15 gün içinde tüketici mahkemesine itiraz edilebilir.",
+    "Yasal_Dayanak": "6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "m.70/3: Hakem heyeti kararına itiraz süresi."
+  },
+  {
+    "No": 48,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Başvuru durumunu takip etme",
+    "Aciklama": "TÜBİS üzerinden yaptığınız başvurunun durumunu ve sürecini takip edebilirsiniz.",
+    "Yasal_Dayanak": "Tüketici Hakem Heyetleri Yönetmeliği; Ticaret Bakanlığı TÜBİS uygulaması",
+    "Madde_ve_Ilgili_Hukum": "Elektronik başvuru ve dosya takibine ilişkin idari uygulama; tek başına ayrı bir anayasal hak maddesi değildir."
+  },
+  {
+    "No": 49,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Yazışmaları ve belgeleri saklama",
+    "Aciklama": "E-posta, SMS, mesajlaşma kayıtları ve diğer belgeler uyuşmazlıkta iddianızı ispatlamaya yardımcı olabilir.",
+    "Yasal_Dayanak": "6100 sayılı Hukuk Muhakemeleri Kanunu; 6502 sayılı Kanun",
+    "Madde_ve_Ilgili_Hukum": "HMK m.199: Belge kavramı ve elektronik veriler; delilin değerlendirilmesi somut olaya bağlıdır."
+  },
+  {
+    "No": 50,
+    "Kategori": "Şikâyet ve Yasal Başvuru",
+    "Baslik": "Avukat olmadan başvuru",
+    "Aciklama": "Tüketici Hakem Heyetine kişi kendisi veya avukatı aracılığıyla başvurabilir; avukat tutmak zorunlu değildir.",
+    "Yasal_Dayanak": "Tüketici Hakem Heyetleri Yönetmeliği",
+    "Madde_ve_Ilgili_Hukum": "m.11: Başvuru usulü; başvurunun şahsen veya vekil aracılığıyla yapılabilmesi."
+  }
+]

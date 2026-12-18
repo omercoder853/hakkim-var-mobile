@@ -1,4 +1,7 @@
 export const STORAGE_KEYS = {
+  APP: {
+    SAVED_LEGAL_TIPS: 'saved_legal_tips',
+  },
   SESSION: {
     USER: 'user',
   },

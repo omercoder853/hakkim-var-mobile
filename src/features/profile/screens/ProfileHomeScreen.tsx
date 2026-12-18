@@ -82,6 +82,13 @@ export default function ProfileHomeScreen() {
       onPress: () => router.push('/(tabs)/profile/account'),
     },
     {
+      key: 'saved-legal-tips',
+      icon: 'bookmark-outline',
+      title: 'Kaydettiğim Bilgiler',
+      subtitle: 'Kaydettiğiniz hukuk bilgi kartlarına ulaşın',
+      onPress: () => router.push('/saved-legal-tips'),
+    },
+    {
       key: 'about',
       icon: 'information-circle-outline',
       title: 'Uygulama Hakkında',
