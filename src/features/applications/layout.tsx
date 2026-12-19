@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import Markdown from 'react-native-markdown-display';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
@@ -157,9 +158,13 @@ export default function ApplicationsLayout() {
                 </View>
                 <Text style={styles.sectionTitle}>Sohbet özeti</Text>
               </View>
-              <Text style={styles.summaryText}>
-                {selectedChat.summary.trim() || 'Bu sohbet için henüz bir özet oluşturulmadı.'}
-              </Text>
+              {selectedChat.summary.trim() ? (
+                <Markdown style={summaryMarkdownStyle}>{selectedChat.summary.trim()}</Markdown>
+              ) : (
+                <Text style={styles.summaryEmptyText}>
+                  Bu sohbet için henüz bir özet oluşturulmadı.
+                </Text>
+              )}
             </View>
 
             <View style={styles.sectionCard}>
@@ -342,6 +347,73 @@ export default function ApplicationsLayout() {
   );
 }
 
+const summaryMarkdownStyle = {
+  body: {
+    color: Colors.text,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  paragraph: {
+    marginTop: 0,
+    marginBottom: 6,
+  },
+  heading1: {
+    color: Colors.text,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  heading2: {
+    color: Colors.text,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700',
+    marginTop: 4,
+    marginBottom: 6,
+  },
+  heading3: {
+    color: Colors.text,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '700',
+    marginTop: 4,
+    marginBottom: 5,
+  },
+  strong: {
+    fontWeight: '700',
+  },
+  em: {
+    fontStyle: 'italic',
+  },
+  link: {
+    color: Colors.active,
+  },
+  bullet_list: {
+    marginBottom: 6,
+  },
+  ordered_list: {
+    marginBottom: 6,
+  },
+  list_item: {
+    marginBottom: 3,
+  },
+  blockquote: {
+    borderLeftWidth: 3,
+    marginVertical: 4,
+    borderLeftColor: Colors.border,
+    backgroundColor: Colors.softSurface,
+    borderRadius: 5,
+    paddingVertical: 5,
+  },
+  code_inline: {
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    backgroundColor: Colors.softSurface,
+  },
+};
+
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -505,7 +577,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  summaryText: {
+  summaryEmptyText: {
     color: Colors.text,
     fontSize: 14,
     lineHeight: 22,

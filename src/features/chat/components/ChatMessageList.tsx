@@ -16,16 +16,19 @@ import { Colors } from '@/constants/colors';
 import type {
   ChatAction,
   ChatAttachment,
+  ChatCaseStrengthReference,
   ChatImageInput,
   ChatMessage,
 } from '@/contextapis/ChatContext';
 
+import ChatCaseStrength from './ChatCaseStrength';
 import ChatContactForm from './ChatContactForm';
 import ChatFlowchart from './ChatFlowchart';
 import ChatActionInput from './ChatActionInput';
 import ChatPetitionDraft from './ChatPetitionDraft';
 import {
   getChatActions,
+  getCaseStrengthAction,
   getContactFormAction,
   getFlowchartAction,
   getInputAction,
@@ -121,10 +124,12 @@ function ActionCard({
   action,
   isSending,
   onSubmit,
+  onPressReference,
 }: {
   action: ChatAction;
   isSending: boolean;
   onSubmit: (message: string) => void;
+  onPressReference: (reference: ChatCaseStrengthReference) => void;
 }) {
   const inputAction = getInputAction(action);
   if (inputAction) {
@@ -152,6 +157,16 @@ function ActionCard({
     return <ChatPetitionDraft action={petitionDraftAction} />;
   }
 
+  const caseStrengthAction = getCaseStrengthAction(action);
+  if (caseStrengthAction) {
+    return (
+      <ChatCaseStrength
+        action={caseStrengthAction}
+        onPressReference={onPressReference}
+      />
+    );
+  }
+
   return (
     <View style={styles.unsupportedAction}>
       <Ionicons name="information-circle-outline" size={17} color={Colors.secondaryText} />
@@ -166,10 +181,12 @@ function ActionMessage({
   message,
   isSending,
   onSubmit,
+  onPressReference,
 }: {
   message: ChatMessage;
   isSending: boolean;
   onSubmit: (message: string) => void;
+  onPressReference: (reference: ChatCaseStrengthReference) => void;
 }) {
   const actions = getChatActions(
     message.actions?.length ? message.actions : message.content,
@@ -193,6 +210,7 @@ function ActionMessage({
           action={action}
           isSending={isSending}
           onSubmit={onSubmit}
+          onPressReference={onPressReference}
         />
       ))}
     </View>
@@ -208,7 +226,10 @@ export default function ChatMessageList({
   isLoading,
 }: ChatMessageListProps) {
   const listRef = useRef<FlatList<ChatMessage>>(null);
-  const [imageToPreview, setImageToPreview] = useState<string | null>(null);
+  const [imageToPreview, setImageToPreview] = useState<{
+    uri: string;
+    name?: string;
+  } | null>(null);
   const sortedMessages = useMemo(
     () => [...messages].sort((first, second) => first.sequence - second.sequence),
     [messages],
@@ -265,6 +286,9 @@ export default function ChatMessageList({
               message={item}
               isSending={isSending}
               onSubmit={onSubmitAction}
+              onPressReference={(reference) =>
+                setImageToPreview({ uri: reference.url, name: reference.name })
+              }
             />
           ) : (
             <MessageBubble
@@ -272,7 +296,7 @@ export default function ChatMessageList({
               content={typeof item.content === 'string' ? item.content : ''}
               createdAt={item.created_at}
               attachments={item.attachments}
-              onPressImage={setImageToPreview}
+              onPressImage={(uri) => setImageToPreview({ uri })}
             />
           );
         }
@@ -290,7 +314,7 @@ export default function ChatMessageList({
                           content={exchange.userMessage}
                           createdAt={exchange.createdAt}
                           pendingImageUri={exchange.image?.uri}
-                          onPressImage={setImageToPreview}
+                          onPressImage={(uri) => setImageToPreview({ uri })}
                         />
                       ) : null}
                       {exchange.assistantResponse ? (
@@ -298,7 +322,7 @@ export default function ChatMessageList({
                           role="assistant"
                           content={exchange.assistantResponse}
                           createdAt={exchange.createdAt}
-                          onPressImage={setImageToPreview}
+                          onPressImage={(uri) => setImageToPreview({ uri })}
                         />
                       ) : !exchange.actions?.length ? (
                         <View style={styles.thinkingRow}>
@@ -317,6 +341,9 @@ export default function ChatMessageList({
                               action={action}
                               isSending={isSending}
                               onSubmit={onSubmitAction}
+                              onPressReference={(reference) =>
+                                setImageToPreview({ uri: reference.url, name: reference.name })
+                              }
                             />
                           ))}
                         </View>
@@ -346,10 +373,17 @@ export default function ChatMessageList({
           />
           {imageToPreview ? (
             <Image
-              source={{ uri: imageToPreview }}
+              source={{ uri: imageToPreview.uri }}
               resizeMode="contain"
               style={styles.fullImage}
             />
+          ) : null}
+          {imageToPreview?.name ? (
+            <View style={styles.imageCaption}>
+              <Text numberOfLines={1} style={styles.imageCaptionText}>
+                {imageToPreview.name}
+              </Text>
+            </View>
           ) : null}
           <Pressable
             accessibilityRole="button"
@@ -620,5 +654,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  imageCaption: {
+    position: 'absolute',
+    right: 68,
+    bottom: 34,
+    left: 20,
+    alignItems: 'center',
+  },
+  imageCaptionText: {
+    maxWidth: '100%',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    overflow: 'hidden',
+    borderRadius: 12,
+    color: Colors.background,
+    fontSize: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
 });

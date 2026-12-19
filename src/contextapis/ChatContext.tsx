@@ -120,6 +120,26 @@ export type ChatPetitionDraftAction = ChatAction & {
   portal_url: string;
 };
 
+export type ChatCaseStrengthReference = {
+  attachment_id: string;
+  name: string;
+  url: string;
+};
+
+export type ChatCaseStrengthPoint = {
+  description: string;
+  reference: ChatCaseStrengthReference[];
+};
+
+export type ChatCaseStrengthAction = ChatAction & {
+  type: 'case_strength';
+  rate: number;
+  explanation: string;
+  positives: ChatCaseStrengthPoint[];
+  negatives: ChatCaseStrengthPoint[];
+  recommendations: string;
+};
+
 export type SendMessageResponse = {
   success: true;
   response: string;

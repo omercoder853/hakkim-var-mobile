@@ -1,5 +1,8 @@
 import type {
   ChatAction,
+  ChatCaseStrengthAction,
+  ChatCaseStrengthReference,
+  ChatCaseStrengthPoint,
   ChatContactFormAction,
   ChatFlowchartAction,
   ChatInputAction,
@@ -16,6 +19,70 @@ function readText(value: unknown): string {
 
 function readContact(value: unknown): string | null {
   return readText(value) || null;
+}
+
+function getCaseStrengthReferences(value: unknown): ChatCaseStrengthReference[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter(
+    (reference): reference is ChatCaseStrengthReference =>
+      isRecord(reference) &&
+      typeof reference.attachment_id === 'string' &&
+      typeof reference.name === 'string' &&
+      typeof reference.url === 'string' &&
+      /^https?:\/\//i.test(reference.url),
+  );
+}
+
+function getCaseStrengthPoints(value: unknown): ChatCaseStrengthPoint[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  const points: ChatCaseStrengthPoint[] = [];
+  for (const point of value) {
+    if (!isRecord(point) || typeof point.description !== 'string') {
+      return null;
+    }
+
+    points.push({
+      description: point.description,
+      reference: getCaseStrengthReferences(point.reference),
+    });
+  }
+  return points;
+}
+
+export function getCaseStrengthAction(action: unknown): ChatCaseStrengthAction | null {
+  if (
+    !isRecord(action) ||
+    action.type !== 'case_strength' ||
+    typeof action.rate !== 'number' ||
+    !Number.isFinite(action.rate) ||
+    action.rate < 0 ||
+    action.rate > 100 ||
+    typeof action.explanation !== 'string' ||
+    typeof action.recommendations !== 'string'
+  ) {
+    return null;
+  }
+
+  const positives = getCaseStrengthPoints(action.positives);
+  const negatives = getCaseStrengthPoints(action.negatives);
+  if (!positives || !negatives) {
+    return null;
+  }
+
+  return {
+    type: 'case_strength',
+    rate: action.rate,
+    explanation: action.explanation,
+    positives,
+    negatives,
+    recommendations: action.recommendations,
+  };
 }
 
 export function getInputAction(action: unknown): ChatInputAction | null {
@@ -162,6 +229,10 @@ export function getChatActions(actionOrActions: unknown): ChatAction[] {
     if (petitionDraftAction) {
       normalizedActions.push(petitionDraftAction);
       continue;
+    }
+    const caseStrengthAction = getCaseStrengthAction(action);
+    if (caseStrengthAction) {
+      normalizedActions.push(caseStrengthAction);
     }
   }
   return normalizedActions;

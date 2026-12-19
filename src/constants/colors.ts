@@ -39,6 +39,19 @@ export const Colors = {
     line: '#C6D9D7',
     badge: '#DCEBE9',
   },
+  caseStrength: {
+    gradient: ['#C95C56', '#E58A46', '#E5B84E', '#6E9A68'],
+    positive: {
+      accent: '#557B55',
+      surface: '#F1F6EF',
+      border: '#D8E6D5',
+    },
+    negative: {
+      accent: '#A65F57',
+      surface: '#FBF0EF',
+      border: '#EAD7D3',
+    },
+  },
   modules: {
     defectAnalysis: { accent: '#527083', tint: '#F0F4F6' },
     legalAnalysis: { accent: '#587966', tint: '#F0F5F1' },
