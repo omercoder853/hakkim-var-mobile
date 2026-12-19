@@ -111,12 +111,17 @@ export type ChatFlowchartAction = ChatAction & {
   steps: ChatFlowchartStep[];
 };
 
+export type ChatPetitionPlaceholder = {
+  key: string;
+  label: string;
+};
+
 export type ChatPetitionDraftAction = ChatAction & {
   type: 'petition_draft';
   authority_title: string;
   subject: string;
   petition_body: string;
-  placeholders: string[];
+  placeholders: ChatPetitionPlaceholder[];
   portal_url: string;
 };
 

@@ -164,9 +164,21 @@ export function getPetitionDraftAction(action: unknown): ChatPetitionDraftAction
     typeof action.petition_body === 'string' ? action.petition_body : '';
   const placeholders = Array.isArray(action.placeholders)
     ? action.placeholders
-        .filter((placeholder): placeholder is string => typeof placeholder === 'string')
-        .map((placeholder) => placeholder.trim())
-        .filter(Boolean)
+        .flatMap((placeholder) => {
+          if (typeof placeholder === 'string') {
+            const key = placeholder.trim();
+            return key ? [{ key, label: key }] : [];
+          }
+          if (isRecord(placeholder)) {
+            const key = typeof placeholder.key === 'string' ? placeholder.key.trim() : '';
+            const label =
+              typeof placeholder.label === 'string' && placeholder.label.trim()
+                ? placeholder.label.trim()
+                : key;
+            return key ? [{ key, label }] : [];
+          }
+          return [];
+        })
     : [];
   const portalUrl = readText(action.portal_url);
   if (!petitionBody && !readText(action.subject)) {

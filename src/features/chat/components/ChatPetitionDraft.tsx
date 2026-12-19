@@ -3,7 +3,8 @@ import * as Linking from 'expo-linking';
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
 import {
   ActivityIndicator,
   Platform,
@@ -16,8 +17,16 @@ import {
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 
 import { Colors } from '@/constants/colors';
+import { useAuth } from '@/contextapis/AuthContext';
 import type { ChatPetitionDraftAction } from '@/contextapis/ChatContext';
 import { useFeedback } from '@/contextapis/FeedbackContext';
+import { UnlockPinModal } from '@/features/profile/components/UnlockPinModal';
+import {
+  getSensitivePersonalInfo,
+  hasPersonalInfoPin,
+  hasSensitivePersonalInfo,
+  type SensitivePersonalInfo,
+} from '@/features/profile/services/sensitiveProfileStorage';
 
 type ChatPetitionDraftProps = {
   action: ChatPetitionDraftAction;
@@ -144,21 +153,167 @@ function createPetitionHtml(markdown: string) {
 </html>`;
 }
 
+function splitFullName(fullName: string | null): { name: string; surname: string } {
+  const parts = fullName?.trim().split(/\s+/).filter(Boolean) ?? [];
+  if (!parts.length) {
+    return { name: '', surname: '' };
+  }
+  return {
+    name: parts[0],
+    surname: parts.slice(1).join(' '),
+  };
+}
+
+function escapePlaceholderKey(key: string): string {
+  return key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function replacePlaceholders(
+  content: string,
+  values: Record<string, string>,
+): string {
+  let replaced = content;
+  Object.entries(values).forEach(([key, value]) => {
+    if (!value) {
+      return;
+    }
+    replaced = replaced.replace(
+      new RegExp(`\\[${escapePlaceholderKey(key)}\\]`, 'g'),
+      value,
+    );
+  });
+  return replaced;
+}
+
 export default function ChatPetitionDraft({
   action,
 }: ChatPetitionDraftProps) {
   const { showToast } = useFeedback();
+  const { user } = useAuth();
+  const userId = user?.id ?? '';
+  const buildInitialDocument = () => [
+    action.authority_title ? `# ${action.authority_title}` : '',
+    action.subject ? `**KONU:** ${action.subject}` : '',
+    action.petition_body,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
   const [document, setDocument] = useState(() =>
-    [
-      action.authority_title ? `# ${action.authority_title}` : '',
-      action.subject ? `**KONU:** ${action.subject}` : '',
-      action.petition_body,
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
+    buildInitialDocument(),
   );
   const [viewMode, setViewMode] = useState<'preview' | 'edit'>('preview');
   const [isSaving, setIsSaving] = useState(false);
+  const [canAutoFill, setCanAutoFill] = useState(false);
+  const [isPersonalInfoFilled, setIsPersonalInfoFilled] = useState(false);
+  const [unlockModalVisible, setUnlockModalVisible] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkPersonalInfo = async () => {
+      if (!userId) {
+        if (isMounted) setCanAutoFill(false);
+        return;
+      }
+
+      try {
+        const [pinExists, dataExists] = await Promise.all([
+          hasPersonalInfoPin(userId),
+          hasSensitivePersonalInfo(userId),
+        ]);
+        if (isMounted) {
+          const supportedKeys = new Set([
+            'name',
+            'surname',
+            'identity_number',
+            'address',
+            'phone_number',
+            'email',
+            'date',
+          ]);
+          const hasMatchingPlaceholder = action.placeholders.some((placeholder) =>
+            supportedKeys.has(placeholder.key),
+          );
+          setCanAutoFill(pinExists && dataExists && hasMatchingPlaceholder);
+        }
+      } catch {
+        if (isMounted) setCanAutoFill(false);
+      }
+    };
+
+    void checkPersonalInfo();
+    return () => {
+      isMounted = false;
+    };
+  }, [action, userId]);
+
+  const handleOpenPersonalInfo = () => {
+    if (!userId || !canAutoFill || isPersonalInfoFilled) {
+      return;
+    }
+    setUnlockModalVisible(true);
+  };
+
+  const handlePersonalInfoUnlocked = async () => {
+    setUnlockModalVisible(false);
+    if (!userId) {
+      return;
+    }
+
+    try {
+      const info: SensitivePersonalInfo | null = await getSensitivePersonalInfo(userId);
+      if (!info) {
+        showToast(
+          'Bilgi bulunamadı',
+          'Şifreli kişisel bilgileriniz yüklenemedi.',
+          'warning',
+        );
+        return;
+      }
+
+      const fullName = splitFullName(user?.full_name ?? null);
+      const today = new Date();
+      const date = [
+        String(today.getDate()).padStart(2, '0'),
+        String(today.getMonth() + 1).padStart(2, '0'),
+        String(today.getFullYear()),
+      ].join('.');
+      const values: Record<string, string> = {
+        name: fullName.name,
+        surname: fullName.surname,
+        identity_number: info.nationalId,
+        address: info.address,
+        phone_number: info.phone,
+        email: user?.email ?? '',
+        date,
+      };
+      const filledDocument = replacePlaceholders(document, values);
+
+      if (filledDocument === document) {
+        showToast(
+          'Doldurulacak bilgi yok',
+          'Bu taslakta eşleşen kayıtlı kişisel bilgi bulunamadı.',
+          'warning',
+        );
+        return;
+      }
+
+      setDocument(filledDocument);
+      setIsPersonalInfoFilled(true);
+      showToast(
+        'Bilgiler dolduruldu',
+        'Şifreli kişisel bilgileriniz dilekçe taslağına eklendi.',
+        'success',
+      );
+    } catch {
+      showToast(
+        'Bilgiler doldurulamadı',
+        'Şifreli kişisel bilgileriniz okunurken bir hata oluştu.',
+        'danger',
+      );
+    }
+  };
 
   const openPortal = async () => {
     try {
@@ -257,7 +412,42 @@ export default function ChatPetitionDraft({
 
       <View style={styles.editorCard}>
         <View style={styles.editorHeading}>
-          <Text style={styles.fieldLabel}>Dilekçe metni</Text>
+          <View style={styles.editorHeadingLeft}>
+            {canAutoFill ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isPersonalInfoFilled
+                    ? 'Kişisel bilgiler dolduruldu'
+                    : 'Şifreli kişisel bilgilerle doldur'
+                }
+                accessibilityState={{ disabled: isPersonalInfoFilled }}
+                disabled={isPersonalInfoFilled}
+                onPress={handleOpenPersonalInfo}
+                style={({ pressed }) => [
+                  styles.autoFillButton,
+                  isPersonalInfoFilled && styles.autoFillButtonFilled,
+                  pressed && !isPersonalInfoFilled && styles.pressed,
+                ]}>
+                <Ionicons
+                  name={isPersonalInfoFilled ? 'lock-closed-outline' : 'lock-open-outline'}
+                  size={14}
+                  color={isPersonalInfoFilled ? Colors.secondaryText : Colors.active}
+                />
+                <Text
+                  style={[
+                    styles.autoFillButtonText,
+                    isPersonalInfoFilled && styles.autoFillButtonTextFilled,
+                  ]}>
+                  {isPersonalInfoFilled
+                    ? 'Kişisel bilgiler dolduruldu'
+                    : 'Kişisel bilgileri doldur'}
+                </Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.fieldLabel}>Dilekçe metni</Text>
+            )}
+          </View>
           <View style={styles.modeToggle}>
             <Pressable
               accessibilityRole="button"
@@ -335,6 +525,22 @@ export default function ChatPetitionDraft({
           </>
         )}
       </Pressable>
+
+      <UnlockPinModal
+        visible={unlockModalVisible}
+        userId={userId}
+        onClose={() => setUnlockModalVisible(false)}
+        onForgotPin={() => {
+          setUnlockModalVisible(false);
+          router.push({
+            pathname: '/(tabs)/profile/account',
+            params: { openPinModal: '1' },
+          });
+        }}
+        onUnlocked={() => {
+          void handlePersonalInfoUnlocked();
+        }}
+      />
     </View>
   );
 }
@@ -407,10 +613,37 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 10,
   },
+  editorHeadingLeft: {
+    flex: 1,
+  },
   fieldLabel: {
     color: Colors.secondaryText,
     fontSize: 11,
     fontWeight: '600',
+  },
+  autoFillButton: {
+    alignSelf: 'flex-start',
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 9,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    backgroundColor: Colors.softSurface,
+  },
+  autoFillButtonText: {
+    color: Colors.active,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  autoFillButtonFilled: {
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  autoFillButtonTextFilled: {
+    color: Colors.secondaryText,
   },
   modeToggle: {
     flexDirection: 'row',
