@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,12 +20,15 @@ import { Colors } from '@/constants/colors';
 import {
   useChat,
   type Chat,
-  type ChatAttachment,
-  type ChatMessage,
 } from '@/contextapis/ChatContext';
 import { useFeedback } from '@/contextapis/FeedbackContext';
 
-const EMPTY_MESSAGES: ChatMessage[] = [];
+const ANALYSIS_SECTION_LABELS: Record<string, string> = {
+  description: 'Genel değerlendirme',
+  detected_issues: 'Tespit edilen hususlar',
+  observations: 'Gözlemler',
+  limitations: 'Sınırlamalar',
+};
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -38,36 +42,112 @@ function formatDate(value: string) {
   });
 }
 
-function getEvidence(messages: ReturnType<typeof useChat>['messagesByChatId'][string]) {
-  const seen = new Set<string>();
-  return messages
-    .flatMap((message) => message.attachments)
-    .filter((attachment): attachment is ChatAttachment => {
-      if (attachment.type !== 'image' || !attachment.url || seen.has(attachment.url)) {
-        return false;
-      }
-      seen.add(attachment.url);
-      return true;
-    });
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return date.toLocaleString('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getAnalysisText(value: unknown): string[] {
+  if (typeof value === 'string') {
+    return value.trim() ? [value.trim()] : [];
+  }
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((item) => {
+    if (typeof item === 'string') {
+      return item.trim() ? [item.trim()] : [];
+    }
+    return item && typeof item === 'object' ? [JSON.stringify(item)] : [];
+  });
+}
+
+type SwipeableCaseCardProps = {
+  chat: Chat;
+  onOpen: () => void;
+  onDelete: () => void;
+};
+
+function SwipeableCaseCard({ chat, onOpen, onDelete }: SwipeableCaseCardProps) {
+  return (
+    <ReanimatedSwipeable
+      containerStyle={styles.swipeableCaseCard}
+      friction={2}
+      overshootRight={false}
+      renderRightActions={() => (
+        <View style={styles.deleteActionContainer}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${chat.title || 'Vakayı'} sil`}
+            onPress={onDelete}
+            style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}>
+            <Ionicons name="trash-outline" size={20} color={Colors.background} />
+            <Text style={styles.deleteActionText}>Sil</Text>
+          </Pressable>
+        </View>
+      )}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onOpen}
+        style={({ pressed }) => [
+          styles.caseCard,
+          pressed ? styles.caseCardPressed : null,
+        ]}>
+        <View style={styles.caseIcon}>
+          <Ionicons name="chatbox-ellipses-outline" size={19} color={Colors.active} />
+        </View>
+        <View style={styles.caseCopy}>
+          <Text style={styles.caseTitle}>{chat.title || 'Yeni sohbet'}</Text>
+          <View style={styles.caseMeta}>
+            <View style={styles.caseDate}>
+              <Ionicons name="time-outline" size={12} color={Colors.secondaryText} />
+              <Text style={styles.caseDateText}>
+                {formatDate(chat.updated_at || chat.created_at)}
+              </Text>
+            </View>
+          </View>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={Colors.inactive} />
+      </Pressable>
+    </ReanimatedSwipeable>
+  );
 }
 
 export default function ApplicationsLayout() {
-  const { chats, messagesByChatId, fetchChats, fetchMessages } = useChat();
-  const { showToast } = useFeedback();
-  const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
-  const [isLoadingChats, setIsLoadingChats] = useState(true);
+  const { chatId } = useLocalSearchParams<{ chatId?: string }>();
+  const { chats, attachmentsByChatId, fetchChats, fetchAttachments, deleteChat } = useChat();
+  const { showToast, showAlert, hideAlert, setAlertLoading } = useFeedback();
+  const [isLoadingChats, setIsLoadingChats] = useState(() => chats.length === 0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [chatsLoadFailed, setChatsLoadFailed] = useState(false);
-  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
-  const [messagesLoadFailed, setMessagesLoadFailed] = useState(false);
+  const [attachmentsFailedForChatId, setAttachmentsFailedForChatId] = useState<string | null>(null);
+  const [expandedAnalysisIds, setExpandedAnalysisIds] = useState<Set<string>>(() => new Set());
   const [imageToPreview, setImageToPreview] = useState<string | null>(null);
 
+  const selectedChatId = chatId ?? null;
   const selectedChat = chats.find((chat) => chat.id === selectedChatId) ?? null;
-  const selectedMessages = selectedChatId
-    ? messagesByChatId[selectedChatId] ?? EMPTY_MESSAGES
-    : EMPTY_MESSAGES;
-  const evidence = useMemo(() => getEvidence(selectedMessages), [selectedMessages]);
+  const evidence = useMemo(
+    () => (selectedChatId ? attachmentsByChatId[selectedChatId] ?? [] : []),
+    [attachmentsByChatId, selectedChatId],
+  );
 
   useEffect(() => {
+    if (
+      (selectedChatId && selectedChat) ||
+      (!selectedChatId && chats.length > 0)
+    ) {
+      return;
+    }
+
     let isMounted = true;
     void fetchChats()
       .catch(() => {
@@ -84,60 +164,109 @@ export default function ApplicationsLayout() {
     return () => {
       isMounted = false;
     };
-  }, [fetchChats, showToast]);
+  }, [chats.length, fetchChats, selectedChat, selectedChatId, showToast]);
 
-  const selectCase = (chatId: string) => {
-    setSelectedChatId(chatId);
-    setIsLoadingMessages(true);
-    setMessagesLoadFailed(false);
-    void fetchMessages(chatId)
+  useEffect(() => {
+    if (!selectedChatId || attachmentsByChatId[selectedChatId] !== undefined) {
+      return;
+    }
+
+    const activeChatId = selectedChatId;
+    void fetchAttachments(activeChatId)
       .catch(() => {
-        setMessagesLoadFailed(true);
+      setAttachmentsFailedForChatId(activeChatId);
         showToast(
           'Kanıtlar yüklenemedi',
-          'Bu sohbetin mesajları alınamadı. Tekrar deneyin.',
+          'Bu vakanın ekleri alınamadı. Tekrar deneyin.',
           'danger',
         );
-      })
-      .finally(() => setIsLoadingMessages(false));
-  };
+      });
+  }, [attachmentsByChatId, fetchAttachments, selectedChatId, showToast]);
 
-  const retryMessages = () => {
+  const isLoadingAttachments = Boolean(
+    selectedChatId &&
+    attachmentsByChatId[selectedChatId] === undefined &&
+    attachmentsFailedForChatId !== selectedChatId,
+  );
+
+  const retryAttachments = () => {
     if (!selectedChatId) {
       return;
     }
-    setIsLoadingMessages(true);
-    setMessagesLoadFailed(false);
-    void fetchMessages(selectedChatId)
+    const chatId = selectedChatId;
+    setAttachmentsFailedForChatId(null);
+    void fetchAttachments(chatId)
       .catch(() => {
-        setMessagesLoadFailed(true);
+        setAttachmentsFailedForChatId(chatId);
         showToast('Kanıtlar yüklenemedi', 'Lütfen tekrar deneyin.', 'danger');
-      })
-      .finally(() => setIsLoadingMessages(false));
+      });
+  };
+
+  const refreshCases = async () => {
+    if (isRefreshing) {
+      return;
+    }
+
+    setIsRefreshing(true);
+    try {
+      await fetchChats();
+    } catch {
+      showToast('Vakalar yenilenemedi', 'Listeyi yenilerken bir sorun oluştu.', 'danger');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const confirmDeleteChat = (chat: Chat) => {
+    const handleDelete = async () => {
+      setAlertLoading(true);
+      try {
+        await deleteChat(chat.id);
+        hideAlert();
+        showToast('Vaka silindi', 'Vaka ve sohbet içeriği kaldırıldı.', 'success');
+      } catch {
+        hideAlert();
+        showToast('Vaka silinemedi', 'Lütfen tekrar deneyin.', 'danger');
+      }
+    };
+
+    showAlert(
+      'Vaka silinsin mi?',
+      `"${chat.title || 'Yeni sohbet'}" ve bu sohbete ait içerikler kalıcı olarak silinecek.`,
+      [
+        { text: 'Vazgeç', action: hideAlert, style: 'cancel' },
+        { text: 'Vakayı sil', action: handleDelete, style: 'danger', needLoading: true },
+      ],
+    );
+  };
+
+  const toggleAnalysis = (attachmentId: string) => {
+    setExpandedAnalysisIds((current) => {
+      const next = new Set(current);
+      if (next.has(attachmentId)) {
+        next.delete(attachmentId);
+      } else {
+        next.add(attachmentId);
+      }
+      return next;
+    });
   };
 
   const openChat = (chat: Chat) => {
     router.push({ pathname: '/chat', params: { chatId: chat.id } });
   };
 
+  const openCase = (caseChatId: string) => {
+    router.push({
+      pathname: '/case/[chatId]',
+      params: { chatId: caseChatId },
+    });
+  };
+
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       {selectedChat ? (
         <View style={styles.screen}>
-          <View style={styles.detailHeader}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Vakalarım listesine dön"
-              onPress={() => setSelectedChatId(null)}
-              style={styles.backButton}>
-              <Ionicons name="chevron-back" size={22} color={Colors.active} />
-            </Pressable>
-            <View style={styles.detailHeaderCopy}>
-              <Text style={styles.headerEyebrow}>VAKA DETAYI</Text>
-              <Text numberOfLines={1} style={styles.detailHeaderTitle}>{selectedChat.title}</Text>
-            </View>
-          </View>
-
           <ScrollView
             contentContainerStyle={styles.detailContent}
             showsVerticalScrollIndicator={false}>
@@ -180,41 +309,87 @@ export default function ApplicationsLayout() {
                 ) : null}
               </View>
 
-              {isLoadingMessages ? (
+              {isLoadingAttachments ? (
                 <View style={styles.evidenceStatus}>
                   <ActivityIndicator size="small" color={Colors.active} />
-                  <Text style={styles.mutedText}>Sohbet ekleri yükleniyor...</Text>
+                  <Text style={styles.mutedText}>Kanıtlar yükleniyor...</Text>
                 </View>
-              ) : messagesLoadFailed ? (
+              ) : attachmentsFailedForChatId === selectedChat.id ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={retryMessages}
+                  onPress={retryAttachments}
                   style={styles.evidenceStatus}>
                   <Ionicons name="refresh-outline" size={18} color={Colors.active} />
                   <Text style={styles.retryText}>Yüklenemedi · Tekrar dene</Text>
                 </Pressable>
               ) : evidence.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={styles.evidenceList}>
-                    {evidence.map((attachment) => (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={attachment.file_name || 'Kanıt görselini görüntüle'}
-                        key={attachment.id}
-                        onPress={() => setImageToPreview(attachment.url)}
-                        style={styles.evidenceItem}>
-                        <Image
-                          source={{ uri: attachment.url }}
-                          resizeMode="cover"
-                          style={styles.evidenceImage}
-                        />
-                        <Text numberOfLines={1} style={styles.evidenceName}>
-                          {attachment.file_name || 'Görsel kanıt'}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </ScrollView>
+                <View style={styles.evidenceList}>
+                  {evidence.map((attachment) => (
+                      <View key={attachment.id} style={styles.evidenceCard}>
+                        <View style={styles.evidenceRow}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={attachment.file_name || 'Kanıt görselini görüntüle'}
+                            onPress={() => setImageToPreview(attachment.url)}
+                            style={({ pressed }) => [styles.evidenceImageButton, pressed && styles.pressed]}>
+                            <Image
+                              source={{ uri: attachment.url }}
+                              resizeMode="cover"
+                              style={styles.evidenceImage}
+                            />
+                          </Pressable>
+                          <View style={styles.evidenceCopy}>
+                            <Text numberOfLines={2} style={styles.evidenceName}>
+                              {attachment.name || attachment.file_name || 'Görsel kanıt'}
+                            </Text>
+                            <Text style={styles.evidenceMeta}>
+                              {formatDateTime(attachment.created_at)}
+                            </Text>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityState={{ expanded: expandedAnalysisIds.has(attachment.id) }}
+                              onPress={() => toggleAnalysis(attachment.id)}
+                              style={styles.analysisToggle}>
+                              <Ionicons
+                                name={expandedAnalysisIds.has(attachment.id) ? 'chevron-up' : 'sparkles-outline'}
+                                size={15}
+                                color={Colors.modules.evidencePackage.accent}
+                              />
+                              <Text style={styles.analysisToggleText}>
+                                {expandedAnalysisIds.has(attachment.id) ? 'Analizi gizle' : 'Analizi görüntüle'}
+                              </Text>
+                            </Pressable>
+                        </View>
+                        </View>
+                        {expandedAnalysisIds.has(attachment.id) ? (
+                          <View style={styles.analysisContent}>
+                            {attachment.analysis ? (
+                              Object.entries(ANALYSIS_SECTION_LABELS).map(([key, title]) => {
+                                const values = getAnalysisText(attachment.analysis?.result[key]);
+                                if (!values.length && key !== 'detected_issues') {
+                                  return null;
+                                }
+                                return (
+                                  <View key={key} style={styles.analysisSection}>
+                                    <Text style={styles.analysisSectionTitle}>{title}</Text>
+                                    {values.length ? values.map((value, index) => (
+                                      <Text key={`${key}-${index}`} style={styles.analysisText}>
+                                        {key === 'description' ? value : `• ${value}`}
+                                      </Text>
+                                    )) : (
+                                      <Text style={styles.analysisText}>Belirlenen sorun bulunmuyor.</Text>
+                                    )}
+                                  </View>
+                                );
+                              })
+                            ) : (
+                              <Text style={styles.analysisText}>Bu görsel için analiz bilgisi bulunmuyor.</Text>
+                            )}
+                          </View>
+                        ) : null}
+                      </View>
+                  ))}
+                </View>
               ) : (
                 <View style={styles.noEvidence}>
                   <Ionicons name="image-outline" size={18} color={Colors.secondaryText} />
@@ -235,14 +410,57 @@ export default function ApplicationsLayout() {
             </Pressable>
           </View>
         </View>
+      ) : selectedChatId ? (
+        <View style={[styles.screen, styles.centerState]}>
+          {chatsLoadFailed ? (
+            <>
+              <Text style={styles.emptyTitle}>Vaka bilgileri yüklenemedi</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setIsLoadingChats(true);
+                  setChatsLoadFailed(false);
+                  void fetchChats()
+                    .catch(() => {
+                      setChatsLoadFailed(true);
+                      showToast('Vaka yüklenemedi', 'Lütfen tekrar deneyin.', 'danger');
+                    })
+                    .finally(() => setIsLoadingChats(false));
+                }}
+                style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>Tekrar dene</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <ActivityIndicator size="large" color={Colors.active} />
+              <Text style={styles.mutedText}>Vaka bilgileri yükleniyor...</Text>
+            </>
+          )}
+        </View>
       ) : (
         <View style={styles.screen}>
           <View style={styles.listHeader}>
-            <Text style={styles.headerEyebrow}>KONUŞMALARIN</Text>
-            <Text style={styles.pageTitle}>Vakalarım</Text>
-            <Text style={styles.pageSubtitle}>
-              Sohbetlerin, özetlerin ve paylaştığın kanıtlar burada.
-            </Text>
+            <View style={styles.listHero}>
+              <View style={styles.listHeroTop}>
+                <View style={styles.listHeroIcon}>
+                  <Ionicons name="briefcase-outline" size={22} color={Colors.background} />
+                </View>
+                <View style={styles.listHeroCount}>
+                  <Text style={styles.listHeroCountValue}>{chats.length}</Text>
+                  <Text style={styles.listHeroCountLabel}>vaka</Text>
+                </View>
+              </View>
+              <Text style={[styles.headerEyebrow, styles.listHeroEyebrow]}>KİŞİSEL DOSYALARIN</Text>
+              <Text style={styles.pageTitle}>Vakalarım</Text>
+              <Text style={styles.pageSubtitle}>
+                Sohbet özetlerin ve paylaştığın kanıtlar tek yerde.
+              </Text>
+            </View>
+            <View style={styles.listSectionHeading}>
+              <Text style={styles.listSectionTitle}>Tüm vakalar</Text>
+              <Text style={styles.listSectionCount}>{chats.length} kayıt</Text>
+            </View>
           </View>
 
           {isLoadingChats ? (
@@ -272,48 +490,39 @@ export default function ApplicationsLayout() {
                 <Text style={styles.secondaryButtonText}>Tekrar dene</Text>
               </Pressable>
             </View>
-          ) : chats.length ? (
+          ) : (
             <FlatList
-              contentContainerStyle={styles.caseList}
+              alwaysBounceVertical
+              contentContainerStyle={chats.length ? styles.caseList : styles.caseListEmpty}
               data={chats}
               keyExtractor={(chat) => chat.id}
+              refreshing={isRefreshing}
+              onRefresh={() => void refreshCases()}
               renderItem={({ item }) => (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => selectCase(item.id)}
-                  style={({ pressed }) => [styles.caseCard, pressed && styles.pressed]}>
-                  <View style={styles.caseIcon}>
-                    <Ionicons name="chatbox-ellipses-outline" size={19} color={Colors.active} />
-                  </View>
-                  <View style={styles.caseCopy}>
-                    <Text numberOfLines={1} style={styles.caseTitle}>
-                      {item.title || 'Yeni sohbet'}
-                    </Text>
-                    <Text numberOfLines={2} style={styles.caseSummary}>
-                      {item.summary?.trim() || 'Sohbet özeti henüz eklenmedi.'}
-                    </Text>
-                    <Text style={styles.caseDate}>{formatDate(item.updated_at || item.created_at)}</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={Colors.inactive} />
-                </Pressable>
+                <SwipeableCaseCard
+                  chat={item}
+                  onOpen={() => openCase(item.id)}
+                  onDelete={() => confirmDeleteChat(item)}
+                />
               )}
+              ListEmptyComponent={
+                <View style={styles.centerState}>
+                  <View style={styles.emptyIcon}>
+                    <Ionicons name="folder-open-outline" size={25} color={Colors.active} />
+                  </View>
+                  <Text style={styles.emptyTitle}>Henüz bir vakan yok</Text>
+                  <Text style={styles.emptyDescription}>
+                    Asistanla yeni bir sohbet başlattığında burada görünür.
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push('/chat')}
+                    style={styles.secondaryButton}>
+                    <Text style={styles.secondaryButtonText}>Sohbet başlat</Text>
+                  </Pressable>
+                </View>
+              }
             />
-          ) : (
-            <View style={styles.centerState}>
-              <View style={styles.emptyIcon}>
-                <Ionicons name="folder-open-outline" size={25} color={Colors.active} />
-              </View>
-              <Text style={styles.emptyTitle}>Henüz bir vakan yok</Text>
-              <Text style={styles.emptyDescription}>
-                Asistanla yeni bir sohbet başlattığında burada görünür.
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/chat')}
-                style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>Sohbet başlat</Text>
-              </Pressable>
-            </View>
           )}
         </View>
       )}
@@ -426,9 +635,53 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   listHeader: {
-    paddingHorizontal: 24,
-    paddingTop: 26,
-    paddingBottom: 18,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 14,
+    gap: 20,
+  },
+  listHero: {
+    overflow: 'hidden',
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: Colors.active,
+  },
+  listHeroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  listHeroIcon: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 15,
+    backgroundColor: 'rgba(255, 252, 247, 0.16)',
+  },
+  listHeroCount: {
+    minWidth: 66,
+    minHeight: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 252, 247, 0.2)',
+    borderRadius: 15,
+    backgroundColor: 'rgba(255, 252, 247, 0.08)',
+  },
+  listHeroCountValue: {
+    color: Colors.background,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  listHeroCountLabel: {
+    color: 'rgba(255, 252, 247, 0.72)',
+    fontSize: 10,
+  },
+  listHeroEyebrow: {
+    color: 'rgba(255, 252, 247, 0.7)',
   },
   headerEyebrow: {
     color: Colors.secondaryText,
@@ -437,86 +690,116 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
   },
   pageTitle: {
-    marginTop: 6,
-    color: Colors.active,
-    fontSize: 28,
-    lineHeight: 34,
+    marginTop: 4,
+    color: Colors.background,
+    fontSize: 27,
+    lineHeight: 33,
     fontWeight: '700',
   },
   pageSubtitle: {
     maxWidth: 360,
-    marginTop: 7,
-    color: Colors.secondaryText,
+    marginTop: 5,
+    color: 'rgba(255, 252, 247, 0.78)',
     fontSize: 14,
     lineHeight: 21,
   },
+  listSectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  listSectionTitle: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  listSectionCount: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+  },
   caseList: {
     paddingHorizontal: 20,
-    paddingBottom: 22,
-    gap: 10,
+    paddingBottom: 24,
+    gap: 12,
+  },
+  caseListEmpty: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+  },
+  swipeableCaseCard: {
+    borderRadius: 20,
+  },
+  deleteActionContainer: {
+    width: 82,
+    alignSelf: 'stretch',
+    overflow: 'hidden',
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
+    backgroundColor: Colors.danger,
+  },
+  deleteAction: {
+    flex: 1,
+    minHeight: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: Colors.danger,
+  },
+  deleteActionText: {
+    color: Colors.background,
+    fontSize: 11,
+    fontWeight: '700',
   },
   caseCard: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 12,
-    padding: 14,
+    padding: 15,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 18,
+    borderRadius: 20,
     backgroundColor: Colors.surface,
+    shadowColor: Colors.shadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 1,
+  },
+  caseCardPressed: {
+    backgroundColor: Colors.softSurface,
   },
   caseIcon: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: Colors.softSurface,
+    borderRadius: 15,
+    backgroundColor: Colors.modules.evidencePackage.tint,
   },
   caseCopy: {
     flex: 1,
   },
   caseTitle: {
     color: Colors.text,
-    fontSize: 14,
+    fontSize: 15,
+    lineHeight: 21,
     fontWeight: '700',
   },
-  caseSummary: {
-    marginTop: 5,
-    color: Colors.secondaryText,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  caseDate: {
-    marginTop: 8,
-    color: Colors.inactive,
-    fontSize: 10,
-  },
-  detailHeader: {
-    minHeight: 66,
+  caseMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.border,
+    gap: 10,
+    marginTop: 10,
   },
-  backButton: {
-    width: 40,
-    height: 40,
+  caseDate: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-    borderRadius: 13,
-    backgroundColor: Colors.softSurface,
+    gap: 4,
   },
-  detailHeaderCopy: {
-    flex: 1,
-  },
-  detailHeaderTitle: {
-    marginTop: 3,
-    color: Colors.text,
-    fontSize: 14,
-    fontWeight: '700',
+  caseDateText: {
+    color: Colors.secondaryText,
+    fontSize: 10,
   },
   detailContent: {
     padding: 20,
@@ -597,22 +880,75 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   evidenceList: {
-    flexDirection: 'row',
     gap: 10,
   },
-  evidenceItem: {
-    width: 116,
+  evidenceCard: {
+    padding: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 15,
+    backgroundColor: Colors.background,
+  },
+  evidenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  evidenceImageButton: {
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   evidenceImage: {
-    width: 116,
-    height: 100,
-    borderRadius: 13,
+    width: 76,
+    height: 76,
     backgroundColor: Colors.softSurface,
   },
+  evidenceCopy: {
+    flex: 1,
+    alignItems: 'flex-start',
+    gap: 5,
+  },
   evidenceName: {
-    marginTop: 6,
+    color: Colors.text,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+  },
+  evidenceMeta: {
     color: Colors.secondaryText,
     fontSize: 10,
+  },
+  analysisToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+    paddingVertical: 4,
+  },
+  analysisToggleText: {
+    color: Colors.modules.evidencePackage.accent,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  analysisContent: {
+    marginTop: 10,
+    paddingTop: 10,
+    gap: 11,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
+  },
+  analysisSection: {
+    gap: 4,
+  },
+  analysisSectionTitle: {
+    color: Colors.text,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  analysisText: {
+    color: Colors.secondaryText,
+    fontSize: 11,
+    lineHeight: 17,
   },
   evidenceStatus: {
     minHeight: 54,

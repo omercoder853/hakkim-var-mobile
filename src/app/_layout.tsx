@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthContextProvider, useAuth } from '@/contextapis/AuthContext';
 import { ChatContextProvider } from '@/contextapis/ChatContext';
@@ -25,6 +26,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="saved-legal-tips" />
         <Stack.Screen name="chat" />
+        <Stack.Screen name="case/[chatId]" />
       </Stack.Protected>
       <Stack.Protected guard={!isAuthenticated}>
         <Stack.Screen name="(auth)" />
@@ -43,17 +45,22 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <ThemeProvider value={DefaultTheme}>
-      <FeedbackProvider>
-        <AuthContextProvider>
-          <RootNavigator />
-        </AuthContextProvider>
-      </FeedbackProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={styles.gestureHandlerRoot}>
+      <ThemeProvider value={DefaultTheme}>
+        <FeedbackProvider>
+          <AuthContextProvider>
+            <RootNavigator />
+          </AuthContextProvider>
+        </FeedbackProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  gestureHandlerRoot: {
+    flex: 1,
+  },
   loading: {
     flex: 1,
     alignItems: 'center',

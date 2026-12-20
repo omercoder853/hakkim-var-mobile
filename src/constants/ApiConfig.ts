@@ -8,6 +8,7 @@ export const ENDPOINTS = {
     chats : "/chat/chats",
     sendMessage : "/chat/message",
     messages : (chat_id:string) => `/chat/chats/${chat_id}/messages`,
+    attachments : (chat_id:string) => `/chat/chats/${chat_id}/attachments`,
     deleteChat : (chat_id:string) => `/chat/chats/${chat_id}`,
     providers : "/chat/providers"
 }

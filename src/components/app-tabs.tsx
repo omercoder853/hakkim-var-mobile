@@ -1,17 +1,19 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { router } from 'expo-router';
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
 
-type TabName = 'home' | 'barcode' | 'applications' | 'profile';
+type TabName = 'home' | 'applications' | 'barcode' | 'profile';
 type TabItem = {
   name: TabName;
   href:
     | '/(tabs)'
-    | '/(tabs)/barcode'
     | '/(tabs)/applications'
+    | '/(tabs)/barcode'
     | '/(tabs)/profile';
   label: string;
   icon: SymbolViewProps['name'];
@@ -25,6 +27,12 @@ const tabItems: TabItem[] = [
     icon: { ios: 'house.fill', android: 'home', web: 'home' },
   },
   {
+    name: 'applications',
+    href: '/(tabs)/applications',
+    label: 'Vakalarım',
+    icon: { ios: 'folder', android: 'folder_open', web: 'folder_open' },
+  },
+  {
     name: 'barcode',
     href: '/(tabs)/barcode',
     label: 'Barkod',
@@ -33,12 +41,6 @@ const tabItems: TabItem[] = [
       android: 'barcode',
       web: 'barcode',
     },
-  },
-  {
-    name: 'applications',
-    href: '/(tabs)/applications',
-    label: 'Vakalarım',
-    icon: { ios: 'folder', android: 'folder_open', web: 'folder_open' },
   },
   {
     name: 'profile',
@@ -50,6 +52,11 @@ const tabItems: TabItem[] = [
 
 export default function AppTabs() {
   const insets = useSafeAreaInsets();
+  const renderTab = (item: TabItem) => (
+    <TabTrigger key={item.name} name={item.name} href={item.href} asChild>
+      <TabButton label={item.label} icon={item.icon} />
+    </TabTrigger>
+  );
 
   return (
     <Tabs style={styles.tabs}>
@@ -60,11 +67,18 @@ export default function AppTabs() {
             styles.tabList,
             { paddingBottom: Math.max(insets.bottom, 8) },
           ])}>
-          {tabItems.map((item) => (
-            <TabTrigger key={item.name} name={item.name} href={item.href} asChild>
-              <TabButton label={item.label} icon={item.icon} />
-            </TabTrigger>
-          ))}
+          {tabItems.slice(0, 2).map(renderTab)}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Yeni vaka oluştur"
+            onPress={() => router.push('/chat')}
+            style={({ pressed }) => [styles.newCaseTab, pressed && styles.pressed]}>
+            <View style={styles.newCaseIcon}>
+              <Ionicons name="add" size={27} color={Colors.background} />
+            </View>
+            <Text style={styles.newCaseLabel}>Yeni vaka</Text>
+          </Pressable>
+          {tabItems.slice(2).map(renderTab)}
         </View>
       </TabList>
     </Tabs>
@@ -125,6 +139,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     fontWeight: '600',
+  },
+  newCaseTab: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  newCaseIcon: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 17,
+    backgroundColor: Colors.active,
+  },
+  newCaseLabel: {
+    color: Colors.active,
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.65,

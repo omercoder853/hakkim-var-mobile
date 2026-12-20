@@ -41,6 +41,7 @@ export type ChatAttachment = {
   file_name: string;
   file_size: number;
   created_at: string;
+  name?: string;
   analysis?: {
     id: string;
     model: string;
@@ -171,6 +172,7 @@ export type ChatProvidersResponse = {
 type ChatContextValue = {
   chats: Chat[];
   messagesByChatId: Record<string, ChatMessage[]>;
+  attachmentsByChatId: Record<string, ChatAttachment[]>;
   providers: ChatProvidersResponse | null;
   fetchChats: () => Promise<Chat[]>;
   sendMessage: (
@@ -179,6 +181,7 @@ type ChatContextValue = {
     image?: ChatImageInput,
   ) => Promise<SendMessageResponse>;
   fetchMessages: (chatId: string) => Promise<ChatMessage[]>;
+  fetchAttachments: (chatId: string) => Promise<ChatAttachment[]>;
   deleteChat: (chatId: string) => Promise<void>;
   fetchProviders: () => Promise<ChatProvidersResponse>;
 };
@@ -228,6 +231,9 @@ function ensureHttpSuccess(result: ApiResponse, operation: string): void {
 export function ChatContextProvider({ children }: { children: ReactNode }) {
   const [chats, setChats] = useState<Chat[]>([]);
   const [messagesByChatId, setMessagesByChatId] = useState<Record<string, ChatMessage[]>>({});
+  const [attachmentsByChatId, setAttachmentsByChatId] = useState<
+    Record<string, ChatAttachment[]>
+  >({});
   const [providers, setProviders] = useState<ChatProvidersResponse | null>(null);
 
   const fetchChats = useCallback(async () => {
@@ -276,6 +282,33 @@ export function ChatContextProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const fetchAttachments = useCallback(async (chatId: string) => {
+    try {
+      const result = await apiClient.get(ENDPOINTS.attachments(encodeURIComponent(chatId)));
+      const payload = readSuccessfulPayload<{
+        success: boolean;
+        chat_id: string;
+        count: number;
+        attachments: ChatAttachment[];
+      }>(result, 'Fetching chat attachments');
+      if (!Array.isArray(payload.attachments)) {
+        throw new Error('Fetching chat attachments returned an invalid response.');
+      }
+      setAttachmentsByChatId((current) => ({
+        ...current,
+        [payload.chat_id]: payload.attachments,
+      }));
+      console.log('[ChatContext] Attachments fetched:', {
+        chatId: payload.chat_id,
+        count: payload.count,
+      });
+      return payload.attachments;
+    } catch (error) {
+      console.error('[ChatContext] Failed to fetch chat attachments.', error);
+      throw error;
+    }
+  }, []);
+
   const sendMessage = useCallback(
     async (message: string, chatId?: string, image?: ChatImageInput) => {
       try {
@@ -307,6 +340,14 @@ export function ChatContextProvider({ children }: { children: ReactNode }) {
 
         const payload = readSuccessfulPayload<SendMessageResponse>(result, 'Sending chat message');
 
+        setAttachmentsByChatId((current) => {
+          if (!(payload.chat_id in current)) {
+            return current;
+          }
+          const refreshedAttachments = { ...current };
+          delete refreshedAttachments[payload.chat_id];
+          return refreshedAttachments;
+        });
         console.log('[ChatContext] Message sent:', { chatId: payload.chat_id });
         void fetchChats().catch(() => undefined);
         return payload;
@@ -327,6 +368,11 @@ export function ChatContextProvider({ children }: { children: ReactNode }) {
         const remainingMessages = { ...current };
         delete remainingMessages[chatId];
         return remainingMessages;
+      });
+      setAttachmentsByChatId((current) => {
+        const remainingAttachments = { ...current };
+        delete remainingAttachments[chatId];
+        return remainingAttachments;
       });
       console.log('[ChatContext] Chat deleted:', { chatId });
     } catch (error) {
@@ -367,10 +413,12 @@ export function ChatContextProvider({ children }: { children: ReactNode }) {
       value={{
         chats,
         messagesByChatId,
+        attachmentsByChatId,
         providers,
         fetchChats,
         sendMessage,
         fetchMessages,
+        fetchAttachments,
         deleteChat,
         fetchProviders,
       }}>
