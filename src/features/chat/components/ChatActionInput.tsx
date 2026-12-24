@@ -89,37 +89,30 @@ export default function ChatActionInput({
 
 const styles = StyleSheet.create({
   row: {
-    marginBottom: 18,
+    marginBottom: 16,
   },
   bubble: {
-    flex: 1,
-    maxWidth: '90%',
-    padding: 15,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderBottomLeftRadius: 6,
-    borderRadius: 19,
-    backgroundColor: Colors.surface,
+    width: '100%',
   },
   title: {
-    marginBottom: 12,
+    marginBottom: 8,
     color: Colors.text,
     fontSize: 14,
     fontWeight: '700',
   },
   field: {
-    marginBottom: 12,
+    marginBottom: 8,
   },
   label: {
-    marginBottom: 6,
+    marginBottom: 4,
     color: Colors.text,
     fontSize: 12,
     fontWeight: '600',
   },
   input: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    minHeight: 42,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
     borderWidth: 1,
     borderColor: Colors.softBorder,
     borderRadius: 12,
@@ -128,11 +121,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   additionalInfoInput: {
-    minHeight: 72,
+    minHeight: 56,
     textAlignVertical: 'top',
   },
   submitButton: {
-    minHeight: 44,
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -69,6 +70,10 @@ export default function ChatLayout() {
   const activePendingExchanges = pendingExchanges.filter(
     (exchange) => exchange.chatId === activeChatId,
   );
+  const showEmptyChatGradient =
+    !activeChatId &&
+    activeMessages.length === 0 &&
+    activePendingExchanges.length === 0;
 
   const pickImage = async (source: ImageSource) => {
     if (isSending || isPickingImage) {
@@ -124,6 +129,7 @@ export default function ChatLayout() {
       return;
     }
 
+    Keyboard.dismiss();
     const requestedChatId = forceNewChat ? null : activeChatId;
     if (forceNewChat) {
       setActiveChatId(null);
@@ -132,6 +138,9 @@ export default function ChatLayout() {
     const exchangeKey = `${Date.now()}-${Math.random()}`;
     const createdAt = new Date().toISOString();
     setDraft('');
+    if (image) {
+      setSelectedImage(null);
+    }
     setIsSending(true);
     setPendingExchanges((current) => [
       ...current,
@@ -140,7 +149,6 @@ export default function ChatLayout() {
 
     try {
       const response = await sendMessage(message, requestedChatId ?? undefined, image);
-      setSelectedImage(null);
       const receivedActions = getChatActions(response.actions);
       setActiveChatId(response.chat_id);
       setPendingExchanges((current) =>
@@ -202,6 +210,9 @@ export default function ChatLayout() {
       if (messageOverride === undefined || forceNewChat) {
         setDraft(message);
       }
+      if (image) {
+        setSelectedImage(image);
+      }
       if (error instanceof ChatRequestError && error.status === 503) {
         showToast(
           'Şu anda yoğunluk var',
@@ -244,94 +255,115 @@ export default function ChatLayout() {
   }, [handleSend, isSending, routeInitialMessage, routeInitialMessageId]);
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardLayout}>
-        <View style={styles.main}>
-          <View style={styles.header}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                activeChatId ? `${activeChat?.title || 'Sohbet'}, vaka detayını aç` : 'Yeni sohbet'
-              }
-              accessibilityState={{ disabled: !activeChatId }}
-              disabled={!activeChatId}
-              onPress={() => {
-                if (activeChatId) {
-                  router.push({
-                    pathname: '/case/[chatId]',
-                    params: { chatId: activeChatId },
-                  });
+    <View style={styles.screenRoot}>
+      {showEmptyChatGradient ? (
+        <View pointerEvents="none" style={styles.emptyChatGradient} />
+      ) : null}
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.keyboardLayout}>
+          <View style={styles.main}>
+            <View style={styles.header}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  activeChatId
+                    ? `${activeChat?.title || 'Sohbet'}, vaka detayını aç`
+                    : 'Yeni sohbet'
                 }
-              }}
-              style={({ pressed }) => [
-                styles.headerConversation,
-                pressed && activeChatId ? styles.pressed : null,
-              ]}>
-              <View style={styles.headerAvatar}>
-                <Ionicons name="briefcase-outline" size={19} color={Colors.active} />
-              </View>
-              <Text numberOfLines={1} style={styles.headerTitle}>
-                {activeChat?.title || (activeChatId ? 'Sohbet' : 'Yeni sohbet')}
-              </Text>
-              {activeChatId ? (
-                <Ionicons name="chevron-forward" size={17} color={Colors.secondaryText} />
-              ) : null}
-            </Pressable>
-          </View>
+                accessibilityState={{ disabled: !activeChatId }}
+                disabled={!activeChatId}
+                onPress={() => {
+                  if (activeChatId) {
+                    router.push({
+                      pathname: '/case/[chatId]',
+                      params: { chatId: activeChatId },
+                    });
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.headerConversation,
+                  pressed && activeChatId ? styles.pressed : null,
+                ]}>
+                <View style={styles.headerAvatar}>
+                  <Ionicons name="briefcase-outline" size={19} color={Colors.active} />
+                </View>
+                <Text numberOfLines={1} style={styles.headerTitle}>
+                  {activeChat?.title || (activeChatId ? 'Sohbet' : 'Yeni sohbet')}
+                </Text>
+                {activeChatId ? (
+                  <Ionicons name="chevron-forward" size={17} color={Colors.secondaryText} />
+                ) : null}
+              </Pressable>
+            </View>
 
-          <View style={styles.conversation}>
-            <ChatMessageList
-              messages={activeMessages}
-              pendingExchanges={activePendingExchanges}
+            <View style={styles.conversation}>
+              <ChatMessageList
+                messages={activeMessages}
+                pendingExchanges={activePendingExchanges}
+                isSending={isSending}
+                onSubmitAction={(message) => {
+                  void handleSend(message);
+                }}
+                isNewChat={!activeChatId}
+                isLoading={
+                  activeChatId !== null &&
+                  loadingChatId === activeChatId &&
+                  activeMessages.length === 0
+                }
+              />
+            </View>
+
+            <ChatComposer
+              value={draft}
               isSending={isSending}
-              onSubmitAction={(message) => {
-                void handleSend(message);
+              isPickingImage={isPickingImage}
+              selectedImage={selectedImage}
+              onChangeText={setDraft}
+              onSelectImage={(source) => {
+                void pickImage(source);
               }}
-              isNewChat={!activeChatId}
-              isLoading={
-                activeChatId !== null &&
-                loadingChatId === activeChatId &&
-                activeMessages.length === 0
-              }
+              onRemoveImage={() => setSelectedImage(null)}
+              onSend={() => {
+                void handleSend();
+              }}
             />
           </View>
-
-          <ChatComposer
-            value={draft}
-            isSending={isSending}
-            isPickingImage={isPickingImage}
-            selectedImage={selectedImage}
-            onChangeText={setDraft}
-            onSelectImage={(source) => {
-              void pickImage(source);
-            }}
-            onRemoveImage={() => setSelectedImage(null)}
-            onSend={() => {
-              void handleSend();
-            }}
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  screenRoot: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  safeArea: {
+    flex: 1,
+    backgroundColor: 'transparent',
   },
   keyboardLayout: {
     flex: 1,
   },
   main: {
     flex: 1,
-    backgroundColor: Colors.background,
+    position: 'relative',
+    backgroundColor: 'transparent',
+  },
+  emptyChatGradient: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    left: 0,
+    height: '58%',
+    backgroundImage:
+      'linear-gradient(to top, rgba(225, 205, 188, 0.78) 0%, rgba(238, 223, 208, 0.54) 38%, rgba(255, 252, 247, 0) 100%)',
   },
   header: {
-    minHeight: 64,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -349,7 +381,7 @@ const styles = StyleSheet.create({
   headerConversation: {
     flex: 1,
     minWidth: 0,
-    minHeight: 52,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

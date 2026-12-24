@@ -1,3 +1,5 @@
+import { jwtDecode } from 'jwt-decode';
+
 import { BASE_URL, ENDPOINTS } from '../constants/ApiConfig';
 import { STORAGE_KEYS } from '../constants/StorageKeys';
 import { storage } from '../../storage/storage';
@@ -17,6 +19,7 @@ export type ApiResponse<T = unknown> = {
 };
 
 const TIMEOUT = 50_000;
+const TOKEN_REFRESH_WINDOW_MS = 60_000;
 type AuthLifecycleHandlers = {
   onSessionExpired: () => void;
   onUserUpdated: (user: unknown) => void;
@@ -41,6 +44,16 @@ export function resetAuthenticationState(): void {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getAccessTokenExpiration(accessToken: string): number | null {
+  try {
+    const { exp } = jwtDecode<{ exp?: number }>(accessToken);
+    return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null;
+  } catch (error) {
+    console.error('[ApiClient] Unable to read the access token expiration.', error);
+    return null;
+  }
 }
 
 function parseRefreshedSession(value: unknown): {
@@ -152,6 +165,14 @@ async function refreshSession(): Promise<boolean> {
     });
   }
   return refreshRequest;
+}
+
+export async function refreshAccessTokenIfExpired(accessToken: string): Promise<boolean> {
+  const expiresAt = getAccessTokenExpiration(accessToken);
+  if (expiresAt === null || expiresAt > Date.now() + TOKEN_REFRESH_WINDOW_MS) {
+    return true;
+  }
+  return refreshSession();
 }
 
 async function request(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse> {

@@ -22,6 +22,7 @@ type UnlockPinModalProps = {
   onClose: () => void;
   onUnlocked: () => void;
   onForgotPin: () => void;
+  presentation?: 'modal' | 'overlay';
 };
 
 const PIN_SLOTS = [0, 1, 2, 3, 4, 5];
@@ -32,8 +33,24 @@ export function UnlockPinModal({
   onClose,
   onUnlocked,
   onForgotPin,
+  presentation = 'modal',
 }: UnlockPinModalProps) {
   const [isVerifying, setIsVerifying] = useState(false);
+  const content = visible ? (
+    <UnlockPinModalContent
+      inlinePresentation={presentation === 'overlay'}
+      isVerifying={isVerifying}
+      onClose={onClose}
+      onForgotPin={onForgotPin}
+      onUnlocked={onUnlocked}
+      onVerifyingChange={setIsVerifying}
+      userId={userId}
+    />
+  ) : null;
+
+  if (presentation === 'overlay') {
+    return content;
+  }
 
   return (
     <Modal
@@ -44,22 +61,14 @@ export function UnlockPinModal({
       statusBarTranslucent
       transparent
       visible={visible}>
-      {visible ? (
-        <UnlockPinModalContent
-          isVerifying={isVerifying}
-          onClose={onClose}
-          onForgotPin={onForgotPin}
-          onUnlocked={onUnlocked}
-          onVerifyingChange={setIsVerifying}
-          userId={userId}
-        />
-      ) : null}
+      {content}
     </Modal>
   );
 }
 
 function UnlockPinModalContent({
   userId,
+  inlinePresentation,
   isVerifying,
   onVerifyingChange,
   onClose,
@@ -67,6 +76,7 @@ function UnlockPinModalContent({
   onForgotPin,
 }: {
   userId: string;
+  inlinePresentation: boolean;
   isVerifying: boolean;
   onVerifyingChange: (verifying: boolean) => void;
   onClose: () => void;
@@ -124,7 +134,10 @@ function UnlockPinModalContent({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.overlay}>
+      style={[
+        styles.overlay,
+        inlinePresentation ? styles.inlineOverlay : null,
+      ]}>
       <Pressable
         disabled={isVerifying}
         onPress={onClose}
@@ -236,6 +249,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 22,
     backgroundColor: Colors.overlay,
+  },
+  inlineOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 100,
+    elevation: 100,
   },
   card: {
     width: '100%',

@@ -1,14 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import Markdown from 'react-native-markdown-display';
-import { useWindowDimensions, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/colors';
 import type {
   ChatCaseStrengthAction,
   ChatCaseStrengthReference,
 } from '@/contextapis/ChatContext';
-
-const GAUGE_SEGMENT_COUNT = 61;
 
 function interpolateColor(progress: number) {
   const stops = Colors.caseStrength.gradient;
@@ -124,7 +122,15 @@ function PointCard({
   const colors = Colors.caseStrength[tone];
 
   return (
-    <View style={[styles.pointsCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View
+      style={[
+        styles.pointsCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderLeftColor: colors.accent,
+        },
+      ]}>
       <View style={styles.pointsHeader}>
         <View style={[styles.pointsIcon, { backgroundColor: Colors.surface }]}>
           <Ionicons name={icon} size={17} color={colors.accent} />
@@ -174,12 +180,9 @@ export default function ChatCaseStrength({
   action: ChatCaseStrengthAction;
   onPressReference: (reference: ChatCaseStrengthReference) => void;
 }) {
-  const { width: windowWidth } = useWindowDimensions();
-  const gaugeWidth = Math.min(Math.max(windowWidth - 72, 220), 280);
-  const gaugeCenterX = gaugeWidth / 2;
-  const gaugeCenterY = gaugeWidth * 0.47;
-  const gaugeRadius = Math.min(gaugeWidth * 0.43, 111);
-  const activeSegments = Math.round((action.rate / 100) * GAUGE_SEGMENT_COUNT);
+  const percentage = Number.isFinite(action.rate)
+    ? Math.min(Math.max(action.rate, 0), 100)
+    : 0;
 
   return (
     <View style={styles.container}>
@@ -197,35 +200,24 @@ export default function ChatCaseStrength({
         </View>
       </View>
 
-      <View style={styles.gaugeWrap}>
-        <View style={[styles.gauge, { width: gaugeWidth, height: gaugeCenterY + 10 }]}>
-          {Array.from({ length: GAUGE_SEGMENT_COUNT }, (_, index) => {
-            const angle = Math.PI - (index / (GAUGE_SEGMENT_COUNT - 1)) * Math.PI;
-            const left = gaugeCenterX + gaugeRadius * Math.cos(angle) - 2;
-            const top = gaugeCenterY - gaugeRadius * Math.sin(angle) - 7;
-            const isActive = index < activeSegments;
-
-            return (
-              <View
-                key={index}
-                style={[
-                  styles.gaugeSegment,
-                  {
-                    left,
-                    top,
-                    backgroundColor: isActive
-                      ? interpolateColor(index / (GAUGE_SEGMENT_COUNT - 1))
-                      : Colors.softSurface,
-                    transform: [{ rotate: `${90 - (angle * 180) / Math.PI}deg` }],
-                  },
-                ]}
-              />
-            );
-          })}
-          <View style={styles.gaugeValue}>
-            <Text style={styles.rate}>{Math.round(action.rate)}%</Text>
+      <View style={styles.scoreSummary}>
+        <View style={styles.scoreHeader}>
+          <Text style={styles.rate}>{Math.round(percentage)}%</Text>
+          <View style={styles.scoreLabel}>
             <Text style={styles.rateLabel}>DOSYA GÜCÜ</Text>
+            <Text style={styles.scoreHint}>Mevcut bilgilere göre</Text>
           </View>
+        </View>
+        <View style={styles.scoreTrack}>
+          <View
+            style={[
+              styles.scoreFill,
+              {
+                width: `${percentage}%`,
+                backgroundColor: interpolateColor(percentage / 100),
+              },
+            ]}
+          />
         </View>
       </View>
 
@@ -266,27 +258,22 @@ export default function ChatCaseStrength({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    maxWidth: 560,
+    maxWidth: 720,
     alignSelf: 'center',
-    gap: 11,
+    gap: 9,
     marginBottom: 18,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 22,
-    backgroundColor: Colors.surface,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   headerIcon: {
-    width: 42,
-    height: 42,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
+    borderRadius: 10,
     backgroundColor: Colors.softSurface,
   },
   headerCopy: {
@@ -318,48 +305,46 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  gaugeWrap: {
+  scoreSummary: {
+    gap: 8,
+    marginVertical: 4,
+  },
+  scoreHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 3,
-    marginBottom: -3,
-  },
-  gauge: {
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  gaugeSegment: {
-    position: 'absolute',
-    width: 4,
-    height: 14,
-    borderRadius: 3,
-  },
-  gaugeValue: {
-    position: 'absolute',
-    top: 69,
-    right: 0,
-    left: 0,
-    alignItems: 'center',
+    gap: 10,
   },
   rate: {
     color: Colors.text,
-    fontSize: 36,
-    lineHeight: 42,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: '800',
-    letterSpacing: -1,
+  },
+  scoreLabel: {
+    gap: 2,
   },
   rateLabel: {
-    marginTop: 1,
-    color: Colors.secondaryText,
-    fontSize: 9,
+    color: Colors.active,
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: 0.6,
+  },
+  scoreHint: {
+    color: Colors.secondaryText,
+    fontSize: 10,
+  },
+  scoreTrack: {
+    height: 7,
+    overflow: 'hidden',
+    borderRadius: 4,
+    backgroundColor: Colors.softSurface,
+  },
+  scoreFill: {
+    height: '100%',
+    borderRadius: 4,
   },
   explanationCard: {
-    padding: 13,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    backgroundColor: Colors.background,
+    padding: 0,
   },
   sectionHeading: {
     flexDirection: 'row',
@@ -374,22 +359,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   pointsCard: {
-    padding: 13,
+    padding: 10,
     borderWidth: 1,
-    borderRadius: 16,
+    borderLeftWidth: 2,
+    borderRadius: 12,
   },
   pointsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 11,
+    marginBottom: 8,
   },
   pointsIcon: {
-    width: 30,
-    height: 30,
+    width: 26,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 9,
   },
   pointsTitle: {
     flex: 1,
@@ -410,7 +396,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   pointsList: {
-    gap: 12,
+    gap: 8,
   },
   point: {
     flexDirection: 'row',
@@ -425,7 +411,7 @@ const styles = StyleSheet.create({
   },
   pointCopy: {
     flex: 1,
-    gap: 7,
+    gap: 5,
   },
   pointDescription: {
     color: Colors.text,
@@ -468,11 +454,10 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   recommendationCard: {
-    padding: 13,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    backgroundColor: Colors.softSurface,
+    paddingVertical: 10,
+    borderWidth: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
   },
   pressed: {
     opacity: 0.72,

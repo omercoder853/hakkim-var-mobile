@@ -1,11 +1,12 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { router } from 'expo-router';
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
+
+const mascotTabIcon = require('../../assets/hakkım_var_maskot_alt.png');
 
 type TabName = 'home' | 'applications' | 'barcode' | 'profile';
 type TabItem = {
@@ -74,7 +75,7 @@ export default function AppTabs() {
             onPress={() => router.push('/chat')}
             style={({ pressed }) => [styles.newCaseTab, pressed && styles.pressed]}>
             <View style={styles.newCaseIcon}>
-              <Ionicons name="add" size={27} color={Colors.background} />
+              <Image source={mascotTabIcon} resizeMode="contain" style={styles.newCaseImage} />
             </View>
             <Text style={styles.newCaseLabel}>Yeni vaka</Text>
           </Pressable>
@@ -145,20 +146,26 @@ const styles = StyleSheet.create({
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 4,
   },
   newCaseIcon: {
-    width: 34,
-    height: 34,
+    width: 22,
+    height: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 17,
-    backgroundColor: Colors.active,
+    overflow: 'visible',
+  },
+  newCaseImage: {
+    position: 'absolute',
+    top: -35.5,
+    left: -21.5,
+    width: 65,
+    height: 65,
   },
   newCaseLabel: {
     color: Colors.active,
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 11,
+    lineHeight: 15,
     fontWeight: '700',
   },
   pressed: {

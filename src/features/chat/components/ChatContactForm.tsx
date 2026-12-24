@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import {
+  Keyboard,
   Image,
   Pressable,
   StyleSheet,
@@ -11,8 +13,15 @@ import {
 } from 'react-native';
 
 import { Colors } from '@/constants/colors';
+import { useAuth } from '@/contextapis/AuthContext';
 import type { ChatContactFormAction } from '@/contextapis/ChatContext';
 import { useFeedback } from '@/contextapis/FeedbackContext';
+import { UnlockPinModal } from '@/features/profile/components/UnlockPinModal';
+import {
+  getSensitivePersonalInfo,
+  hasPersonalInfoPin,
+} from '@/features/profile/services/sensitiveProfileStorage';
+import { formatTurkishPhone } from '@/features/profile/utils/personalInfoValidation';
 
 type ContactMethod = {
   key: 'web' | 'phone' | 'whatsapp' | 'email';
@@ -36,13 +45,99 @@ function getLogoUrl(domain: string) {
   return `https://img.logo.dev/${normalizedDomain}?token=${encodeURIComponent(token)}`;
 }
 
+function fillPersonalInfo(
+  template: string,
+  values: { name: string; surname: string; phone: string; email: string; address: string },
+) {
+  const replacements: Record<string, string> = {
+    name: values.name,
+    surname: values.surname,
+    phone_number: values.phone,
+    email: values.email,
+    address: values.address,
+  };
+  return template.replace(
+    /\[(name|surname|phone_number|email|address)\]/gi,
+    (placeholder, key: string) => replacements[key.toLowerCase()] || placeholder,
+  );
+}
+
 export default function ChatContactForm({ action }: { action: ChatContactFormAction }) {
-  const { showToast } = useFeedback();
+  const { user } = useAuth();
+  const { hideAlert, showAlert, showToast } = useFeedback();
   const [subject, setSubject] = useState(action.subject);
   const [body, setBody] = useState(action.body);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [pinModalVisible, setPinModalVisible] = useState(false);
+  const [isCheckingPin, setIsCheckingPin] = useState(false);
   const logoUrl = getLogoUrl(action.domain);
   const email = action.contacts.email?.trim() || action.email.trim();
+  const userId = user?.id ?? '';
+
+  const requestPersonalInfoFill = async () => {
+    if (isCheckingPin) {
+      return;
+    }
+    if (!userId) {
+      showToast('Oturum bilgisi bulunamadı', 'Lütfen tekrar giriş yapın.', 'danger');
+      return;
+    }
+
+    Keyboard.dismiss();
+    setIsCheckingPin(true);
+    try {
+      if (!(await hasPersonalInfoPin(userId))) {
+        showAlert(
+          'Gizli Bilgi Şifresi Gerekli',
+          'Kişisel bilgileri taslağa eklemek için önce 6 haneli gizli bilgi şifresi oluşturun.',
+          [
+            { text: 'Vazgeç', action: hideAlert, style: 'cancel' },
+            {
+              text: 'Şifre oluştur',
+              action: () => {
+                hideAlert();
+                router.push({
+                  pathname: '/(tabs)/profile/account',
+                  params: { openPinModal: '1' },
+                });
+              },
+            },
+          ],
+        );
+        return;
+      }
+      setPinModalVisible(true);
+    } catch (error) {
+      console.error('[ChatContactForm] Failed to check personal info PIN.', error);
+      showToast('Şifre kontrol edilemedi', 'Lütfen tekrar deneyin.', 'danger');
+    } finally {
+      setIsCheckingPin(false);
+    }
+  };
+
+  const fillDraftWithPersonalInfo = async () => {
+    setPinModalVisible(false);
+    try {
+      const info = await getSensitivePersonalInfo(userId);
+      const nameParts = user?.full_name?.trim().split(/\s+/).filter(Boolean) ?? [];
+      const filledBody = fillPersonalInfo(body, {
+        name: nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0] ?? '',
+        surname: nameParts.length > 1 ? nameParts[nameParts.length - 1] : '',
+        phone: info?.phone ? formatTurkishPhone(info.phone) : '',
+        email: user?.email ?? '',
+        address: info?.address ?? '',
+      });
+      if (filledBody === body) {
+        showToast('Kayıtlı bilgi bulunamadı', 'Kişisel bilgileriniz taslakta kullanılabilir durumda değil.', 'warning');
+        return;
+      }
+      setBody(filledBody);
+      showToast('Kişisel bilgiler eklendi', 'Taslağı göndermeden önce kontrol edip düzenleyebilirsiniz.', 'success');
+    } catch (error) {
+      console.error('[ChatContactForm] Failed to load personal info for email draft.', error);
+      showToast('Bilgiler eklenemedi', 'Kayıtlı kişisel bilgiler alınamadı. Lütfen tekrar deneyin.', 'danger');
+    }
+  };
 
   const contactMethods: ContactMethod[] = [];
   if (action.contacts.web) {
@@ -187,6 +282,21 @@ export default function ChatContactForm({ action }: { action: ChatContactFormAct
             <Text style={styles.draftHint}>Göndermeden önce düzenleyebilirsiniz</Text>
           </View>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kayıtlı kişisel bilgileri şifreyle taslağa ekle"
+          onPress={() => void requestPersonalInfoFill()}
+          style={({ pressed }) => [
+            styles.autofillButton,
+            isCheckingPin && styles.autofillButtonDisabled,
+            pressed && styles.pressed,
+          ]}>
+          <Ionicons name="lock-closed-outline" size={15} color={Colors.active} />
+          <Text style={styles.autofillButtonText}>Kişisel bilgileri şifreyle ekle</Text>
+        </Pressable>
+        <Text style={styles.autofillHint}>
+          Satın alma tarihi gibi taslağa özel alanları ayrıca tamamlayın.
+        </Text>
 
         <Text style={styles.fieldLabel}>Konu</Text>
         <TextInput
@@ -217,32 +327,43 @@ export default function ChatContactForm({ action }: { action: ChatContactFormAct
         </Pressable>
         <Text style={styles.sendNote}>E-posta uygulamanız açılır; son gönderimi oradan yapabilirsiniz.</Text>
       </View>
+      <UnlockPinModal
+        onClose={() => setPinModalVisible(false)}
+        onForgotPin={() => {
+          setPinModalVisible(false);
+          router.push({
+            pathname: '/(tabs)/profile/account',
+            params: { openPinModal: '1' },
+          });
+        }}
+        onUnlocked={() => {
+          void fillDraftWithPersonalInfo();
+        }}
+        userId={userId}
+        visible={pinModalVisible}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
-    marginBottom: 18,
+    gap: 8,
+    marginBottom: 16,
   },
   companyCard: {
-    minHeight: 76,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 18,
-    backgroundColor: Colors.surface,
+    paddingVertical: 4,
   },
   logo: {
-    width: 46,
-    height: 46,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: Colors.softSurface,
   },
   logoImage: {
@@ -256,7 +377,7 @@ const styles = StyleSheet.create({
   },
   companyCopy: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 10,
   },
   companyName: {
     color: Colors.text,
@@ -269,22 +390,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   companyBadge: {
-    width: 30,
-    height: 30,
+    width: 26,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 9,
     backgroundColor: Colors.contactMethods.phone.tint,
   },
   methodsBubble: {
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 18,
-    backgroundColor: Colors.surface,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
   },
   sectionTitle: {
-    marginBottom: 11,
+    marginBottom: 8,
     color: Colors.text,
     fontSize: 13,
     fontWeight: '700',
@@ -295,12 +414,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   method: {
-    minHeight: 42,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingHorizontal: 12,
-    borderRadius: 14,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
   methodLabel: {
     fontSize: 12,
@@ -310,26 +429,25 @@ const styles = StyleSheet.create({
     opacity: 0.72,
   },
   draftCard: {
-    padding: 15,
-    borderWidth: 1,
-    borderColor: Colors.softBorder,
-    borderRadius: 19,
-    backgroundColor: Colors.softSurface,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
   },
   draftHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 11,
   },
   draftIcon: {
-    width: 38,
-    height: 38,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
+    borderRadius: 11,
     backgroundColor: Colors.contactMethods.email.tint,
   },
   draftHeadingCopy: {
+    flex: 1,
     marginLeft: 10,
   },
   draftTitle: {
@@ -342,6 +460,32 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 11,
   },
+  autofillButton: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginBottom: 5,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    backgroundColor: Colors.softSurface,
+  },
+  autofillButtonDisabled: {
+    opacity: 0.6,
+  },
+  autofillButtonText: {
+    color: Colors.active,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  autofillHint: {
+    marginBottom: 11,
+    color: Colors.secondaryText,
+    fontSize: 10,
+    lineHeight: 15,
+  },
   fieldLabel: {
     marginBottom: 6,
     color: Colors.secondaryText,
@@ -349,8 +493,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   subjectInput: {
-    minHeight: 44,
-    marginBottom: 12,
+    minHeight: 40,
+    marginBottom: 9,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -360,8 +504,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   bodyInput: {
-    minHeight: 150,
-    padding: 12,
+    minHeight: 96,
+    padding: 10,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: 12,
@@ -371,12 +515,12 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   sendButton: {
-    minHeight: 48,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    marginTop: 14,
+    marginTop: 10,
     borderRadius: 14,
     backgroundColor: Colors.active,
   },

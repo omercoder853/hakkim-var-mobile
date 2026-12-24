@@ -15,7 +15,7 @@ export type Chat = {
   id: string;
   user_id: string | null;
   title: string;
-  summary: string;
+  user_summary: string;
   created_at: string;
   updated_at: string;
 };

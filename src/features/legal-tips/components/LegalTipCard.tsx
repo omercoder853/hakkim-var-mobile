@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 
 import { Colors } from '@/constants/theme';
 import type { LegalTip } from '../types';
+
+const tipIllustration = require('../../../../assets/hakkım_var_günün_bilgisi.png');
 
 type LegalTipCardProps = {
   item: LegalTip;
   isSaved?: boolean;
   isSaving?: boolean;
   onToggleSave?: () => void;
+  showIllustration?: boolean;
 };
 
 export function LegalTipCard({
@@ -17,16 +21,40 @@ export function LegalTipCard({
   isSaved = false,
   isSaving = false,
   onToggleSave,
+  showIllustration = false,
 }: LegalTipCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
     <View style={styles.card}>
-      <View style={styles.categoryBadge}>
-        <Text style={styles.category}>{item.Kategori}</Text>
-      </View>
-      <Text style={styles.title}>{item.Baslik}</Text>
-      <Text style={styles.description}>{item.Aciklama}</Text>
+      {showIllustration ? (
+        <View style={styles.heroRow}>
+          <View style={styles.heroCopy}>
+            <View style={styles.categoryBadge}>
+              <Text style={styles.category}>{item.Kategori}</Text>
+            </View>
+            <Text style={styles.heroTitle}>{item.Baslik}</Text>
+          </View>
+          <View style={styles.illustrationFrame}>
+            <Image
+              source={tipIllustration}
+              contentFit="contain"
+              style={styles.illustrationImage}
+              accessible={false}
+            />
+          </View>
+        </View>
+      ) : (
+        <>
+          <View style={styles.categoryBadge}>
+            <Text style={styles.category}>{item.Kategori}</Text>
+          </View>
+          <Text style={styles.title}>{item.Baslik}</Text>
+        </>
+      )}
+      <Text style={[styles.description, showIllustration && styles.heroDescription]}>
+        {item.Aciklama}
+      </Text>
 
       <Pressable
         accessibilityRole="button"
@@ -109,6 +137,37 @@ const styles = StyleSheet.create({
     color: Colors.active,
     fontSize: 12,
     fontWeight: '700',
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  heroCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  heroTitle: {
+    marginTop: 10,
+    color: Colors.text,
+    fontSize: 19,
+    lineHeight: 25,
+    fontWeight: '700',
+  },
+  heroDescription: {
+    marginTop: 10,
+  },
+  illustrationFrame: {
+    width: 92,
+    height: 104,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  illustrationImage: {
+    width: 156,
+    height: 104,
   },
   title: {
     marginTop: 14,

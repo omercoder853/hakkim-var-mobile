@@ -7,13 +7,18 @@ import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 
 import { Colors } from '@/constants/colors';
@@ -188,6 +193,7 @@ function replacePlaceholders(
 export default function ChatPetitionDraft({
   action,
 }: ChatPetitionDraftProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const { showToast } = useFeedback();
   const { user } = useAuth();
   const userId = user?.id ?? '';
@@ -203,10 +209,18 @@ export default function ChatPetitionDraft({
     buildInitialDocument(),
   );
   const [viewMode, setViewMode] = useState<'preview' | 'edit'>('preview');
+  const [isDraftOpen, setIsDraftOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [canAutoFill, setCanAutoFill] = useState(false);
   const [isPersonalInfoFilled, setIsPersonalInfoFilled] = useState(false);
   const [unlockModalVisible, setUnlockModalVisible] = useState(false);
+  const editorHeight = Math.max(320, Math.min(windowHeight - 220, 620));
+  const previewText = document
+    .replace(/^#+\s*/gm, '')
+    .replace(/\*\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const previewSummary = action.subject.trim() || previewText || 'Taslağınız düzenlemeye hazır.';
 
   useEffect(() => {
     let isMounted = true;
@@ -390,182 +404,322 @@ export default function ChatPetitionDraft({
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerIcon}>
-          <Ionicons name="document-text-outline" size={18} color={Colors.active} />
-        </View>
-        <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>DÜZENLENEBİLİR PETİSYON TASLAĞI</Text>
-          <Text style={styles.title}>İtiraz yazınızı tamamlayın</Text>
-        </View>
-      </View>
-
-      {action.placeholders.length ? (
-        <View style={styles.placeholderNotice}>
-          <Ionicons name="information-circle-outline" size={17} color={Colors.toastWarning} />
-          <Text style={styles.placeholderNoticeText}>
-            Metindeki köşeli parantezli alanları kendinize uygun bilgilerle doldurun.
-          </Text>
-        </View>
-      ) : null}
-
-      <View style={styles.editorCard}>
-        <View style={styles.editorHeading}>
-          <View style={styles.editorHeadingLeft}>
-            {canAutoFill ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isPersonalInfoFilled
-                    ? 'Kişisel bilgiler dolduruldu'
-                    : 'Şifreli kişisel bilgilerle doldur'
-                }
-                accessibilityState={{ disabled: isPersonalInfoFilled }}
-                disabled={isPersonalInfoFilled}
-                onPress={handleOpenPersonalInfo}
-                style={({ pressed }) => [
-                  styles.autoFillButton,
-                  isPersonalInfoFilled && styles.autoFillButtonFilled,
-                  pressed && !isPersonalInfoFilled && styles.pressed,
-                ]}>
-                <Ionicons
-                  name={isPersonalInfoFilled ? 'lock-closed-outline' : 'lock-open-outline'}
-                  size={14}
-                  color={isPersonalInfoFilled ? Colors.secondaryText : Colors.active}
-                />
-                <Text
-                  style={[
-                    styles.autoFillButtonText,
-                    isPersonalInfoFilled && styles.autoFillButtonTextFilled,
-                  ]}>
-                  {isPersonalInfoFilled
-                    ? 'Kişisel bilgiler dolduruldu'
-                    : 'Kişisel bilgileri doldur'}
-                </Text>
-              </Pressable>
-            ) : (
-              <Text style={styles.fieldLabel}>Dilekçe metni</Text>
-            )}
-          </View>
-          <View style={styles.modeToggle}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Markdown önizlemesini göster"
-              onPress={() => setViewMode('preview')}
-              style={[styles.modeToggleButton, viewMode === 'preview' && styles.modeToggleActive]}>
-              <Text style={[styles.modeToggleText, viewMode === 'preview' && styles.modeToggleTextActive]}>
-                Önizleme
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Dilekçeyi düzenle"
-              onPress={() => setViewMode('edit')}
-              style={[styles.modeToggleButton, viewMode === 'edit' && styles.modeToggleActive]}>
-              <Text style={[styles.modeToggleText, viewMode === 'edit' && styles.modeToggleTextActive]}>
-                Düzenle
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-        {viewMode === 'edit' ? (
-          <TextInput
-            accessibilityLabel="Düzenlenebilir dilekçe metni"
-            autoCapitalize="sentences"
-            multiline
-            onChangeText={setDocument}
-            placeholderTextColor={Colors.inactive}
-            style={styles.documentInput}
-            textAlignVertical="top"
-            value={document}
-          />
-        ) : (
-          <View style={styles.markdownCard}>
-            <Markdown style={markdownDisplayStyle}>{document}</Markdown>
-          </View>
-        )}
-      </View>
-
-      {action.portal_url ? (
+    <>
+      <View style={styles.container}>
         <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Tüketici şikayet portali"
-          onPress={() => void openPortal()}
-          style={({ pressed }) => [styles.portalButton, pressed && styles.pressed]}>
-          <Ionicons name="open-outline" size={16} color={Colors.active} />
-          <View style={styles.portalCopy}>
-            <Text style={styles.portalLabel}>Başvuru portalı</Text>
-            <Text numberOfLines={1} style={styles.portalUrl}>
-              {action.portal_url}
+          accessibilityRole="button"
+          accessibilityLabel="Dilekçe taslağını aç"
+          onPress={() => setIsDraftOpen(true)}
+          style={({ pressed }) => [styles.previewCard, pressed && styles.pressed]}>
+          <View style={styles.previewIcon}>
+            <Ionicons name="document-text-outline" size={19} color={Colors.active} />
+          </View>
+          <View style={styles.previewCopy}>
+            <Text style={styles.previewEyebrow}>DİLEKÇE TASLAĞI</Text>
+            <Text numberOfLines={1} style={styles.previewTitle}>
+              {action.authority_title.trim() || 'İtiraz dilekçesi'}
+            </Text>
+            <Text numberOfLines={2} style={styles.previewSummary}>
+              {previewSummary}
             </Text>
           </View>
+          <View style={styles.previewAction}>
+            <Text style={styles.previewActionText}>Aç</Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.active} />
+          </View>
         </Pressable>
-      ) : null}
+      </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="PDF olarak kaydet"
-        disabled={isSaving}
-        onPress={() => void saveAsPdf()}
-        style={({ pressed }) => [
-          styles.useButton,
-          isSaving && styles.useButtonDisabled,
-          pressed && !isSaving && styles.pressed,
-        ]}>
-        {isSaving ? (
-          <>
-            <ActivityIndicator size="small" color={Colors.background} />
-            <Text style={styles.useButtonText}>PDF hazırlanıyor...</Text>
-          </>
-        ) : (
-          <>
-            <Ionicons name="download-outline" size={17} color={Colors.background} />
-            <Text style={styles.useButtonText}>PDF olarak kaydet</Text>
-          </>
-        )}
-      </Pressable>
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setIsDraftOpen(false)}
+        statusBarTranslucent
+        visible={isDraftOpen}>
+        <SafeAreaView edges={['top', 'bottom']} style={styles.modalSafeArea}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalKeyboard}>
+            <View style={styles.modalScreen}>
+              <View style={styles.header}>
+                <View style={styles.headerIcon}>
+                  <Ionicons name="document-text-outline" size={18} color={Colors.active} />
+                </View>
+                <View style={styles.headerCopy}>
+                  <Text style={styles.eyebrow}>DÜZENLENEBİLİR DİLEKÇE TASLAĞI</Text>
+                  <Text style={styles.title}>İtiraz yazınızı tamamlayın</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Dilekçe taslağını kapat"
+                  onPress={() => setIsDraftOpen(false)}
+                  style={styles.closeButton}>
+                  <Ionicons name="close" size={21} color={Colors.text} />
+                </Pressable>
+              </View>
 
-      <UnlockPinModal
-        visible={unlockModalVisible}
-        userId={userId}
-        onClose={() => setUnlockModalVisible(false)}
-        onForgotPin={() => {
-          setUnlockModalVisible(false);
-          router.push({
-            pathname: '/(tabs)/profile/account',
-            params: { openPinModal: '1' },
-          });
-        }}
-        onUnlocked={() => {
-          void handlePersonalInfoUnlocked();
-        }}
-      />
-    </View>
+              <ScrollView
+                contentContainerStyle={styles.modalScrollContent}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}>
+                {action.placeholders.length ? (
+                  <View style={styles.placeholderNotice}>
+                    <Ionicons
+                      name="information-circle-outline"
+                      size={17}
+                      color={Colors.toastWarning}
+                    />
+                    <Text style={styles.placeholderNoticeText}>
+                      Metindeki köşeli parantezli alanları kendinize uygun bilgilerle doldurun.
+                    </Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.editorCard}>
+                  <View style={styles.editorHeading}>
+                    <View style={styles.editorHeadingLeft}>
+                      {canAutoFill ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            isPersonalInfoFilled
+                              ? 'Kişisel bilgiler dolduruldu'
+                              : 'Şifreli kişisel bilgilerle doldur'
+                          }
+                          accessibilityState={{ disabled: isPersonalInfoFilled }}
+                          disabled={isPersonalInfoFilled}
+                          onPress={handleOpenPersonalInfo}
+                          style={({ pressed }) => [
+                            styles.autoFillButton,
+                            isPersonalInfoFilled && styles.autoFillButtonFilled,
+                            pressed && !isPersonalInfoFilled && styles.pressed,
+                          ]}>
+                          <Ionicons
+                            name={isPersonalInfoFilled ? 'lock-closed-outline' : 'lock-open-outline'}
+                            size={14}
+                            color={isPersonalInfoFilled ? Colors.secondaryText : Colors.active}
+                          />
+                          <Text
+                            style={[
+                              styles.autoFillButtonText,
+                              isPersonalInfoFilled && styles.autoFillButtonTextFilled,
+                            ]}>
+                            {isPersonalInfoFilled
+                              ? 'Kişisel bilgiler dolduruldu'
+                              : 'Kişisel bilgileri doldur'}
+                          </Text>
+                        </Pressable>
+                      ) : (
+                        <Text style={styles.fieldLabel}>Dilekçe metni</Text>
+                      )}
+                    </View>
+                    <View style={styles.modeToggle}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Markdown önizlemesini göster"
+                        onPress={() => setViewMode('preview')}
+                        style={[
+                          styles.modeToggleButton,
+                          viewMode === 'preview' && styles.modeToggleActive,
+                        ]}>
+                        <Text
+                          style={[
+                            styles.modeToggleText,
+                            viewMode === 'preview' && styles.modeToggleTextActive,
+                          ]}>
+                          Önizleme
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Dilekçeyi düzenle"
+                        onPress={() => setViewMode('edit')}
+                        style={[
+                          styles.modeToggleButton,
+                          viewMode === 'edit' && styles.modeToggleActive,
+                        ]}>
+                        <Text
+                          style={[
+                            styles.modeToggleText,
+                            viewMode === 'edit' && styles.modeToggleTextActive,
+                          ]}>
+                          Düzenle
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                  {viewMode === 'edit' ? (
+                    <TextInput
+                      accessibilityLabel="Düzenlenebilir dilekçe metni"
+                      autoCapitalize="sentences"
+                      multiline
+                      onChangeText={setDocument}
+                      placeholderTextColor={Colors.inactive}
+                      style={[styles.documentInput, { height: editorHeight }]}
+                      textAlignVertical="top"
+                      value={document}
+                    />
+                  ) : (
+                    <View style={styles.markdownCard}>
+                      <Markdown style={markdownDisplayStyle}>{document}</Markdown>
+                    </View>
+                  )}
+                </View>
+
+                {action.portal_url ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel="Tüketici şikayet portali"
+                    onPress={() => void openPortal()}
+                    style={({ pressed }) => [
+                      styles.portalButton,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="open-outline" size={16} color={Colors.active} />
+                    <View style={styles.portalCopy}>
+                      <Text style={styles.portalLabel}>Başvuru portalı</Text>
+                      <Text numberOfLines={1} style={styles.portalUrl}>
+                        {action.portal_url}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ) : null}
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="PDF olarak kaydet"
+                  disabled={isSaving}
+                  onPress={() => void saveAsPdf()}
+                  style={({ pressed }) => [
+                    styles.useButton,
+                    isSaving && styles.useButtonDisabled,
+                    pressed && !isSaving && styles.pressed,
+                  ]}>
+                  {isSaving ? (
+                    <>
+                      <ActivityIndicator size="small" color={Colors.background} />
+                      <Text style={styles.useButtonText}>PDF hazırlanıyor...</Text>
+                    </>
+                  ) : (
+                    <>
+                      <Ionicons name="download-outline" size={17} color={Colors.background} />
+                      <Text style={styles.useButtonText}>PDF olarak kaydet</Text>
+                    </>
+                  )}
+                </Pressable>
+              </ScrollView>
+
+              <UnlockPinModal
+                presentation="overlay"
+                visible={unlockModalVisible}
+                userId={userId}
+                onClose={() => setUnlockModalVisible(false)}
+                onForgotPin={() => {
+                  setUnlockModalVisible(false);
+                  router.push({
+                    pathname: '/(tabs)/profile/account',
+                    params: { openPinModal: '1' },
+                  });
+                }}
+                onUnlocked={() => {
+                  void handlePersonalInfoUnlocked();
+                }}
+              />
+            </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 18,
-    gap: 10,
+    marginBottom: 16,
   },
-  header: {
+  previewCard: {
+    minHeight: 82,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 13,
+    padding: 12,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 18,
+    borderRadius: 16,
     backgroundColor: Colors.surface,
   },
-  headerIcon: {
+  previewIcon: {
     width: 38,
     height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
+    borderRadius: 12,
+    backgroundColor: Colors.softSurface,
+  },
+  previewCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  previewEyebrow: {
+    color: Colors.active,
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  previewTitle: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  previewSummary: {
+    color: Colors.secondaryText,
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  previewAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  previewActionText: {
+    color: Colors.active,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  modalSafeArea: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  modalKeyboard: {
+    flex: 1,
+  },
+  modalScreen: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  modalScrollContent: {
+    gap: 10,
+    alignItems: 'stretch',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 28,
+  },
+  header: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
+    backgroundColor: Colors.background,
+  },
+  headerIcon: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
     backgroundColor: Colors.softSurface,
   },
   headerCopy: {
@@ -583,15 +737,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  closeButton: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 19,
+    backgroundColor: Colors.softSurface,
+  },
   placeholderNotice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    backgroundColor: '#F7F4EC',
+    gap: 6,
+    paddingVertical: 2,
   },
   placeholderNoticeText: {
     flex: 1,
@@ -600,18 +758,15 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   editorCard: {
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 18,
-    backgroundColor: Colors.surface,
+    width: '100%',
+    padding: 0,
   },
   editorHeading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   editorHeadingLeft: {
     flex: 1,
@@ -669,12 +824,12 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   documentInput: {
-    height: 380,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
+    width: '100%',
+    paddingHorizontal: 10,
+    paddingVertical: 9,
     borderWidth: 1,
     borderColor: Colors.softBorder,
-    borderRadius: 14,
+    borderRadius: 12,
     color: Colors.text,
     fontSize: 14,
     lineHeight: 21,
@@ -682,13 +837,12 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   markdownCard: {
-    minHeight: 240,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: Colors.softBorder,
-    borderRadius: 14,
-    backgroundColor: Colors.background,
+    width: '100%',
+    minHeight: 160,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
   },
   portalButton: {
     minHeight: 54,

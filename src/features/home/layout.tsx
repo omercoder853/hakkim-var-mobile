@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
-import { SymbolView } from 'expo-symbols';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FeaturedSection } from './components/FeaturedSection';
+import { HEADER_SEAM_COLOR, HomeBanner, HomeHeader } from './components/HomeBanner';
 import NewCaseButton from './components/newCaseButton';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/contextapis/AuthContext';
 import { useFeedback } from '@/contextapis/FeedbackContext';
 import legalTips from '@/data/legalTips.json';
 import { LegalTipCard } from '@/features/legal-tips/components/LegalTipCard';
 import { getSavedLegalTips, removeSavedLegalTip, saveLegalTip } from '@/features/legal-tips/storage';
 
 export default function HomeLayout() {
+  const isFocused = useIsFocused();
+  const { user } = useAuth();
   const { showToast } = useFeedback();
   const [tipIndex] = useState(() => Math.floor(Math.random() * legalTips.length));
   const tip = legalTips[tipIndex];
@@ -72,38 +76,51 @@ export default function HomeLayout() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View>
-          <View style={styles.brand}>
-            <View style={styles.logo}>
-              <SymbolView
-                name={{ ios: 'checkmark.seal.fill', android: 'verified_user', web: 'verified_user' }}
-                size={24}
-                tintColor={Colors.background}
+    <View style={styles.container}>
+      {isFocused ? <StatusBar style="light" animated /> : null}
+
+      <HomeHeader />
+
+      <View style={styles.scrollArea}>
+        <View
+          pointerEvents="none"
+          style={styles.topOverscrollBackdrop}
+        />
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}>
+          <View style={styles.bannerActionSection}>
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, styles.bannerActionGradient]}
+            />
+            <HomeBanner userName={user?.full_name} />
+
+            <View style={styles.body}>
+              <View style={styles.newCaseSection}>
+                <NewCaseButton onPress={() => router.push('/chat')} />
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.body}>
+            <View style={styles.tipSection}>
+              <Text style={styles.sectionTitle}>Günün Hukuk Bilgisi</Text>
+              <LegalTipCard
+                item={tip}
+                isSaved={isSaved}
+                isSaving={isSaving || isCheckingSaved}
+                onToggleSave={() => void handleToggleSave()}
+                showIllustration
               />
             </View>
-            <Text style={styles.brandName}>Hakkım Var</Text>
+
+            <FeaturedSection />
           </View>
-          <Text style={styles.title}>Ana sayfa</Text>
-          <Text style={styles.subtitle}>
-            Tüketici haklarınız için ihtiyacınız olan her şey burada.
-          </Text>
-        </View>
-
-        <View style={styles.tipSection}>
-          <Text style={styles.sectionTitle}>Günün Hukuk Bilgisi</Text>
-          <LegalTipCard
-            item={tip}
-            isSaved={isSaved}
-            isSaving={isSaving || isCheckingSaved}
-            onToggleSave={() => void handleToggleSave()}
-          />
-        </View>
-
-        <NewCaseButton onPress={() => router.push('/chat')} />
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+      </View>
+    </View>
   );
 }
 
@@ -112,50 +129,41 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  content: {
+  scrollArea: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  topOverscrollBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 160,
+    backgroundColor: HEADER_SEAM_COLOR,
+  },
+  scrollContent: {
     flexGrow: 1,
+    backgroundColor: Colors.background,
+    paddingBottom: 28,
+  },
+  bannerActionSection: {
+    position: 'relative',
+    width: '100%',
+  },
+  bannerActionGradient: {
+    backgroundImage: `linear-gradient(to bottom, ${HEADER_SEAM_COLOR} 0%, ${HEADER_SEAM_COLOR} 18%, #654538 42%, #806252 60%, #B99E8D 80%, ${Colors.background} 100%)`,
+  },
+  body: {
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 28,
+    paddingHorizontal: 20,
   },
-  brand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 28,
-  },
-  logo: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: Colors.active,
-  },
-  brandName: {
-    color: Colors.active,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  title: {
-    color: Colors.active,
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: '700',
-  },
-  subtitle: {
-    color: Colors.secondaryText,
-    fontSize: 16,
-    lineHeight: 24,
-    marginTop: 10,
-    maxWidth: 360,
+  newCaseSection: {
+    marginTop: 6,
   },
   tipSection: {
-    marginTop: 28,
-    marginBottom: 22,
+    marginTop: 24,
   },
   sectionTitle: {
     marginBottom: 12,

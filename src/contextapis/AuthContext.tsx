@@ -13,6 +13,7 @@ import { STORAGE_KEYS } from '@/constants/StorageKeys';
 import {
   apiClient,
   registerAuthLifecycleHandlers,
+  refreshAccessTokenIfExpired,
   resetAuthenticationState,
   type ApiResponse,
 } from '@/services/ApiClient';
@@ -147,8 +148,17 @@ export function AuthContextProvider({ children }: { children: ReactNode }) {
         const validUser = parseUser(storedUser);
 
         if (accessToken && refreshToken && validUser) {
-          if (isMounted) {
-            setUser(validUser);
+          const accessTokenReady = await refreshAccessTokenIfExpired(accessToken);
+          if (accessTokenReady) {
+            const latestUser = parseUser(
+              await storage.get<AuthUser>(STORAGE_KEYS.SESSION.USER),
+            );
+            if (!latestUser) {
+              console.error('[AuthContext] Failed to restore the user after checking token expiry.');
+              await storage.clearSession();
+            } else if (isMounted) {
+              setUser(latestUser);
+            }
           }
         } else if (accessToken || refreshToken || storedUser) {
           await storage.clearSession();

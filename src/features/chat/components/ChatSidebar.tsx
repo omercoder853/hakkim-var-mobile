@@ -102,7 +102,7 @@ export default function ChatSidebar({
                 <Text
                   numberOfLines={1}
                   style={[styles.chatSummary, isActive && styles.activeChatSummary]}>
-                  {item.summary || 'Sohbet geçmişi'}
+                  {item.user_summary || 'Sohbet geçmişi'}
                 </Text>
               </Pressable>
               <Text style={styles.chatDate}>{formatChatDate(item.updated_at)}</Text>

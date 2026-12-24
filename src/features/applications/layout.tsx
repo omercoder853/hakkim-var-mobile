@@ -102,21 +102,20 @@ function SwipeableCaseCard({ chat, onOpen, onDelete }: SwipeableCaseCardProps) {
           styles.caseCard,
           pressed ? styles.caseCardPressed : null,
         ]}>
-        <View style={styles.caseIcon}>
-          <Ionicons name="chatbox-ellipses-outline" size={19} color={Colors.active} />
-        </View>
         <View style={styles.caseCopy}>
-          <Text style={styles.caseTitle}>{chat.title || 'Yeni sohbet'}</Text>
-          <View style={styles.caseMeta}>
+            <Text numberOfLines={2} style={styles.caseTitle}>
+              {chat.title || 'Yeni sohbet'}
+            </Text>
             <View style={styles.caseDate}>
-              <Ionicons name="time-outline" size={12} color={Colors.secondaryText} />
+              <Ionicons name="calendar-outline" size={13} color={Colors.secondaryText} />
               <Text style={styles.caseDateText}>
-                {formatDate(chat.updated_at || chat.created_at)}
+                Oluşturulma · {formatDate(chat.created_at)}
               </Text>
-            </View>
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={Colors.inactive} />
+          <View style={styles.caseArrow}>
+            <Ionicons name="chevron-forward" size={17} color={Colors.active} />
+          </View>
       </Pressable>
     </ReanimatedSwipeable>
   );
@@ -131,6 +130,8 @@ export default function ApplicationsLayout() {
   const [chatsLoadFailed, setChatsLoadFailed] = useState(false);
   const [attachmentsFailedForChatId, setAttachmentsFailedForChatId] = useState<string | null>(null);
   const [expandedAnalysisIds, setExpandedAnalysisIds] = useState<Set<string>>(() => new Set());
+  const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
+  const [isEvidenceExpanded, setIsEvidenceExpanded] = useState(false);
   const [imageToPreview, setImageToPreview] = useState<string | null>(null);
 
   const selectedChatId = chatId ?? null;
@@ -281,23 +282,40 @@ export default function ApplicationsLayout() {
             </View>
 
             <View style={styles.sectionCard}>
-              <View style={styles.sectionHeading}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isSummaryExpanded }}
+                onPress={() => setIsSummaryExpanded((current) => !current)}
+                style={styles.sectionHeading}>
                 <View style={styles.sectionIcon}>
                   <Ionicons name="document-text-outline" size={17} color={Colors.modules.legalAnalysis.accent} />
                 </View>
                 <Text style={styles.sectionTitle}>Sohbet özeti</Text>
-              </View>
-              {selectedChat.summary.trim() ? (
-                <Markdown style={summaryMarkdownStyle}>{selectedChat.summary.trim()}</Markdown>
-              ) : (
-                <Text style={styles.summaryEmptyText}>
-                  Bu sohbet için henüz bir özet oluşturulmadı.
-                </Text>
-              )}
+                <Ionicons
+                  name={isSummaryExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={Colors.secondaryText}
+                />
+              </Pressable>
+              {isSummaryExpanded ? (
+                selectedChat.user_summary.trim() ? (
+                  <Markdown style={summaryMarkdownStyle}>
+                    {selectedChat.user_summary.trim()}
+                  </Markdown>
+                ) : (
+                  <Text style={styles.summaryEmptyText}>
+                    Bu sohbet için henüz bir özet oluşturulmadı.
+                  </Text>
+                )
+              ) : null}
             </View>
 
             <View style={styles.sectionCard}>
-              <View style={styles.sectionHeading}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isEvidenceExpanded }}
+                onPress={() => setIsEvidenceExpanded((current) => !current)}
+                style={styles.sectionHeading}>
                 <View style={styles.sectionIcon}>
                   <Ionicons name="images-outline" size={17} color={Colors.modules.evidencePackage.accent} />
                 </View>
@@ -307,14 +325,19 @@ export default function ApplicationsLayout() {
                     <Text style={styles.countBadgeText}>{evidence.length}</Text>
                   </View>
                 ) : null}
-              </View>
+                <Ionicons
+                  name={isEvidenceExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={Colors.secondaryText}
+                />
+              </Pressable>
 
-              {isLoadingAttachments ? (
+              {isEvidenceExpanded && isLoadingAttachments ? (
                 <View style={styles.evidenceStatus}>
                   <ActivityIndicator size="small" color={Colors.active} />
                   <Text style={styles.mutedText}>Kanıtlar yükleniyor...</Text>
                 </View>
-              ) : attachmentsFailedForChatId === selectedChat.id ? (
+              ) : isEvidenceExpanded && attachmentsFailedForChatId === selectedChat.id ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={retryAttachments}
@@ -322,7 +345,7 @@ export default function ApplicationsLayout() {
                   <Ionicons name="refresh-outline" size={18} color={Colors.active} />
                   <Text style={styles.retryText}>Yüklenemedi · Tekrar dene</Text>
                 </Pressable>
-              ) : evidence.length ? (
+              ) : isEvidenceExpanded && evidence.length ? (
                 <View style={styles.evidenceList}>
                   {evidence.map((attachment) => (
                       <View key={attachment.id} style={styles.evidenceCard}>
@@ -390,12 +413,12 @@ export default function ApplicationsLayout() {
                       </View>
                   ))}
                 </View>
-              ) : (
+              ) : isEvidenceExpanded ? (
                 <View style={styles.noEvidence}>
                   <Ionicons name="image-outline" size={18} color={Colors.secondaryText} />
                   <Text style={styles.mutedText}>Bu sohbete henüz kanıt eklenmedi.</Text>
                 </View>
-              )}
+              ) : null}
             </View>
           </ScrollView>
 
@@ -441,26 +464,28 @@ export default function ApplicationsLayout() {
       ) : (
         <View style={styles.screen}>
           <View style={styles.listHeader}>
-            <View style={styles.listHero}>
-              <View style={styles.listHeroTop}>
-                <View style={styles.listHeroIcon}>
-                  <Ionicons name="briefcase-outline" size={22} color={Colors.background} />
+            <View style={styles.listHeaderRow}>
+              <View style={styles.listHeaderCopy}>
+                <View style={styles.listTitleRow}>
+                  <Text style={styles.pageTitle}>Vakalarım</Text>
+                  <View style={styles.caseCountBadge}>
+                    <Text style={styles.caseCountValue}>{chats.length}</Text>
+                  </View>
                 </View>
-                <View style={styles.listHeroCount}>
-                  <Text style={styles.listHeroCountValue}>{chats.length}</Text>
-                  <Text style={styles.listHeroCountLabel}>vaka</Text>
-                </View>
+                <Text style={styles.pageSubtitle}>Oluşturduğun tüm vakalar burada</Text>
               </View>
-              <Text style={[styles.headerEyebrow, styles.listHeroEyebrow]}>KİŞİSEL DOSYALARIN</Text>
-              <Text style={styles.pageTitle}>Vakalarım</Text>
-              <Text style={styles.pageSubtitle}>
-                Sohbet özetlerin ve paylaştığın kanıtlar tek yerde.
-              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Yeni sohbet başlat"
+                onPress={() => router.push('/chat')}
+                style={({ pressed }) => [
+                  styles.newChatButton,
+                  pressed && styles.pressed,
+                ]}>
+                <Ionicons name="add" size={25} color={Colors.background} />
+              </Pressable>
             </View>
-            <View style={styles.listSectionHeading}>
-              <Text style={styles.listSectionTitle}>Tüm vakalar</Text>
-              <Text style={styles.listSectionCount}>{chats.length} kayıt</Text>
-            </View>
+            <View style={styles.listDivider} />
           </View>
 
           {isLoadingChats ? (
@@ -636,91 +661,73 @@ const styles = StyleSheet.create({
   },
   listHeader: {
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 14,
-    gap: 20,
+    paddingTop: 22,
+    paddingBottom: 16,
+    gap: 18,
   },
-  listHero: {
-    overflow: 'hidden',
-    padding: 20,
-    borderRadius: 24,
-    backgroundColor: Colors.active,
-  },
-  listHeroTop: {
+  listHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
+    gap: 14,
   },
-  listHeroIcon: {
-    width: 44,
-    height: 44,
+  listHeaderCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  listTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  caseCountBadge: {
+    width: 30,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 15,
-    backgroundColor: 'rgba(255, 252, 247, 0.16)',
-  },
-  listHeroCount: {
-    minWidth: 66,
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 252, 247, 0.2)',
+    borderColor: Colors.border,
     borderRadius: 15,
-    backgroundColor: 'rgba(255, 252, 247, 0.08)',
+    backgroundColor: Colors.surface,
   },
-  listHeroCountValue: {
-    color: Colors.background,
-    fontSize: 17,
+  caseCountValue: {
+    color: Colors.active,
+    fontSize: 12,
     fontWeight: '700',
   },
-  listHeroCountLabel: {
-    color: 'rgba(255, 252, 247, 0.72)',
-    fontSize: 10,
+  newChatButton: {
+    width: 46,
+    height: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 23,
+    backgroundColor: Colors.active,
+    shadowColor: Colors.shadow,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    elevation: 2,
   },
-  listHeroEyebrow: {
-    color: 'rgba(255, 252, 247, 0.7)',
-  },
-  headerEyebrow: {
-    color: Colors.secondaryText,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+  listDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.border,
   },
   pageTitle: {
-    marginTop: 4,
-    color: Colors.background,
-    fontSize: 27,
-    lineHeight: 33,
+    color: Colors.text,
+    fontSize: 26,
+    lineHeight: 32,
     fontWeight: '700',
+    letterSpacing: -0.4,
   },
   pageSubtitle: {
-    maxWidth: 360,
-    marginTop: 5,
-    color: 'rgba(255, 252, 247, 0.78)',
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  listSectionHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  listSectionTitle: {
-    color: Colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  listSectionCount: {
     color: Colors.secondaryText,
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 19,
   },
   caseList: {
     paddingHorizontal: 20,
+    paddingTop: 2,
     paddingBottom: 24,
-    gap: 12,
+    gap: 10,
   },
   caseListEmpty: {
     flexGrow: 1,
@@ -753,53 +760,51 @@ const styles = StyleSheet.create({
   },
   caseCard: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    padding: 15,
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 82,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 20,
+    borderRadius: 18,
     backgroundColor: Colors.surface,
     shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 7,
     elevation: 1,
   },
   caseCardPressed: {
     backgroundColor: Colors.softSurface,
   },
-  caseIcon: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 15,
-    backgroundColor: Colors.modules.evidencePackage.tint,
-  },
   caseCopy: {
     flex: 1,
+    justifyContent: 'center',
   },
   caseTitle: {
     color: Colors.text,
     fontSize: 15,
     lineHeight: 21,
-    fontWeight: '700',
-  },
-  caseMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 10,
+    fontWeight: '600',
   },
   caseDate: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
+    marginTop: 7,
   },
   caseDateText: {
     color: Colors.secondaryText,
-    fontSize: 10,
+    fontSize: 11,
+  },
+  caseArrow: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 17,
+    backgroundColor: Colors.softSurface,
   },
   detailContent: {
     padding: 20,
@@ -883,6 +888,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   evidenceCard: {
+    width: '100%',
     padding: 10,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -890,21 +896,20 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   evidenceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    alignItems: 'stretch',
+    gap: 8,
   },
   evidenceImageButton: {
+    width: '100%',
     borderRadius: 12,
     overflow: 'hidden',
   },
   evidenceImage: {
-    width: 76,
-    height: 76,
+    width: '100%',
+    height: 112,
     backgroundColor: Colors.softSurface,
   },
   evidenceCopy: {
-    flex: 1,
     alignItems: 'flex-start',
     gap: 5,
   },
