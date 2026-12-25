@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/colors';
-import type { Chat } from '@/contextapis/ChatContext';
+import { getChatSummary, type Chat } from '@/contextapis/ChatContext';
 
 type ChatSidebarProps = {
   chats: Chat[];
@@ -102,7 +102,7 @@ export default function ChatSidebar({
                 <Text
                   numberOfLines={1}
                   style={[styles.chatSummary, isActive && styles.activeChatSummary]}>
-                  {item.user_summary || 'Sohbet geçmişi'}
+                  {getChatSummary(item.user_summary).summary || 'Sohbet geçmişi'}
                 </Text>
               </Pressable>
               <Text style={styles.chatDate}>{formatChatDate(item.updated_at)}</Text>

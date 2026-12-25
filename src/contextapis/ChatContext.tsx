@@ -11,11 +11,16 @@ import { File } from 'expo-file-system';
 import { ENDPOINTS } from '@/constants/ApiConfig';
 import { apiClient, type ApiResponse } from '@/services/ApiClient';
 
+export type ChatSummary = {
+  summary: string;
+  process: string;
+};
+
 export type Chat = {
   id: string;
   user_id: string | null;
   title: string;
-  user_summary: string;
+  user_summary: ChatSummary | string;
   created_at: string;
   updated_at: string;
 };
@@ -171,6 +176,7 @@ export type ChatProvidersResponse = {
 
 type ChatContextValue = {
   chats: Chat[];
+  hasFetchedChats: boolean;
   messagesByChatId: Record<string, ChatMessage[]>;
   attachmentsByChatId: Record<string, ChatAttachment[]>;
   providers: ChatProvidersResponse | null;
@@ -202,6 +208,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+export function getChatSummary(value: unknown): ChatSummary {
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (isRecord(parsed)) {
+        return {
+          summary: typeof parsed.summary === 'string' ? parsed.summary : '',
+          process: typeof parsed.process === 'string' ? parsed.process : '',
+        };
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+    }
+
+    return { summary: value, process: '' };
+  }
+
+  if (isRecord(value)) {
+    return {
+      summary: typeof value.summary === 'string' ? value.summary : '',
+      process: typeof value.process === 'string' ? value.process : '',
+    };
+  }
+
+  return { summary: '', process: '' };
+}
+
 function readSuccessfulPayload<T extends { success: boolean }>(
   result: ApiResponse,
   operation: string,
@@ -230,6 +265,7 @@ function ensureHttpSuccess(result: ApiResponse, operation: string): void {
 
 export function ChatContextProvider({ children }: { children: ReactNode }) {
   const [chats, setChats] = useState<Chat[]>([]);
+  const [hasFetchedChats, setHasFetchedChats] = useState(false);
   const [messagesByChatId, setMessagesByChatId] = useState<Record<string, ChatMessage[]>>({});
   const [attachmentsByChatId, setAttachmentsByChatId] = useState<
     Record<string, ChatAttachment[]>
@@ -247,6 +283,7 @@ export function ChatContextProvider({ children }: { children: ReactNode }) {
         throw new Error('Fetching chats returned an invalid response.');
       }
       setChats(payload.chats);
+      setHasFetchedChats(true);
       console.log('[ChatContext] Chats fetched:', payload.count);
       return payload.chats;
     } catch (error) {
@@ -412,6 +449,7 @@ export function ChatContextProvider({ children }: { children: ReactNode }) {
     <ChatContext.Provider
       value={{
         chats,
+        hasFetchedChats,
         messagesByChatId,
         attachmentsByChatId,
         providers,

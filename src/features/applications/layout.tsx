@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/colors';
 import {
+  getChatSummary,
   useChat,
   type Chat,
 } from '@/contextapis/ChatContext';
@@ -123,7 +124,14 @@ function SwipeableCaseCard({ chat, onOpen, onDelete }: SwipeableCaseCardProps) {
 
 export default function ApplicationsLayout() {
   const { chatId } = useLocalSearchParams<{ chatId?: string }>();
-  const { chats, attachmentsByChatId, fetchChats, fetchAttachments, deleteChat } = useChat();
+  const {
+    chats,
+    hasFetchedChats,
+    attachmentsByChatId,
+    fetchChats,
+    fetchAttachments,
+    deleteChat,
+  } = useChat();
   const { showToast, showAlert, hideAlert, setAlertLoading } = useFeedback();
   const [isLoadingChats, setIsLoadingChats] = useState(() => chats.length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -136,6 +144,7 @@ export default function ApplicationsLayout() {
 
   const selectedChatId = chatId ?? null;
   const selectedChat = chats.find((chat) => chat.id === selectedChatId) ?? null;
+  const selectedChatSummary = getChatSummary(selectedChat?.user_summary);
   const evidence = useMemo(
     () => (selectedChatId ? attachmentsByChatId[selectedChatId] ?? [] : []),
     [attachmentsByChatId, selectedChatId],
@@ -297,16 +306,33 @@ export default function ApplicationsLayout() {
                   color={Colors.secondaryText}
                 />
               </Pressable>
+              {selectedChatSummary.summary.trim() ? (
+                <Markdown style={summaryMarkdownStyle}>
+                  {selectedChatSummary.summary.trim()}
+                </Markdown>
+              ) : (
+                <Text style={styles.summaryEmptyText}>
+                  Bu sohbet için henüz bir özet oluşturulmadı.
+                </Text>
+              )}
               {isSummaryExpanded ? (
-                selectedChat.user_summary.trim() ? (
-                  <Markdown style={summaryMarkdownStyle}>
-                    {selectedChat.user_summary.trim()}
-                  </Markdown>
-                ) : (
-                  <Text style={styles.summaryEmptyText}>
-                    Bu sohbet için henüz bir özet oluşturulmadı.
-                  </Text>
-                )
+                <View style={styles.processSection}>
+                  <Text style={styles.processTitle}>Süreç ve çıktılar</Text>
+                  {selectedChatSummary.process.trim() ? (
+                    <ScrollView
+                      nestedScrollEnabled
+                      showsVerticalScrollIndicator
+                      style={styles.processScroll}>
+                      <Markdown style={summaryMarkdownStyle}>
+                        {selectedChatSummary.process.trim()}
+                      </Markdown>
+                    </ScrollView>
+                  ) : (
+                    <Text style={styles.summaryEmptyText}>
+                      Bu sohbet için henüz süreç bilgisi bulunmuyor.
+                    </Text>
+                  )}
+                </View>
               ) : null}
             </View>
 
@@ -488,12 +514,12 @@ export default function ApplicationsLayout() {
             <View style={styles.listDivider} />
           </View>
 
-          {isLoadingChats ? (
+          {isLoadingChats && !hasFetchedChats ? (
             <View style={styles.centerState}>
               <ActivityIndicator size="large" color={Colors.active} />
               <Text style={styles.mutedText}>Sohbetlerin yükleniyor...</Text>
             </View>
-          ) : chatsLoadFailed ? (
+          ) : chatsLoadFailed && chats.length === 0 ? (
             <View style={styles.centerState}>
               <View style={styles.emptyIcon}>
                 <Ionicons name="cloud-offline-outline" size={25} color={Colors.danger} />
@@ -869,6 +895,24 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 14,
     lineHeight: 22,
+  },
+  processSection: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
+    gap: 8,
+  },
+  processTitle: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  processScroll: {
+    maxHeight: 240,
+    flexGrow: 0,
   },
   countBadge: {
     minWidth: 24,

@@ -16,13 +16,7 @@ const FEATURED_ITEMS: FeaturedItem[] = [
     icon: 'book-outline',
     title: 'Bilgi Merkezi',
     description: 'Tüketici hakları, iade, garanti ve daha fazlası.',
-  },
-  {
-    key: 'latest-updates',
-    icon: 'megaphone-outline',
-    title: 'Güncel Gelişmeler',
-    description: 'Tüketici haklarına dair son haberler ve duyurular.',
-  },
+  }
 ];
 
 export function FeaturedSection() {
@@ -36,10 +30,10 @@ export function FeaturedSection() {
 
             <View style={styles.iconWrap}>
               <Ionicons name={item.icon} size={26} color={Colors.active} />
+              <Text style={styles.cardTitle}>{item.title}</Text>
             </View>
 
-            <View style={styles.body}>
-              <Text style={styles.cardTitle}>{item.title}</Text>
+            <View>
               <View style={styles.bottomRow}>
                 <Text style={styles.cardDescription}>{item.description}</Text>
                 <View style={styles.arrowBadge}>
@@ -70,7 +64,6 @@ const styles = StyleSheet.create({
   },
   card: {
     flex: 1,
-    minHeight: 156,
     padding: 15,
     justifyContent: 'space-between',
     overflow: 'hidden',
@@ -95,14 +88,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(214, 186, 160, 0.28)',
   },
   iconWrap: {
-    width: 36,
-    height: 36,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+    alignItems: 'center',
+    flexDirection:"row",
+    gap:15
   },
-  body: {
-    marginTop: 14,
-  },
+
   cardTitle: {
     color: Colors.active,
     fontSize: 15.5,
@@ -112,7 +102,6 @@ const styles = StyleSheet.create({
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    justifyContent: 'space-between',
     gap: 8,
     marginTop: 5,
   },
