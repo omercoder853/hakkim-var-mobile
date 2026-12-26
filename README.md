@@ -10,6 +10,11 @@ Hakkım Var, dört alt menüye sahip bir Expo / React Native tüketici hakları 
 Modüller ekranında ürün kusuru analizi, hak ve mevzuat rehberi, belge hazırlama,
 firma ihtarları, TÜBİS başvuru rehberi ve ürün/içerik analizi araçları bulunur.
 
+Ana sayfadaki **Bilgi Merkezi**, tüketici hakları ve ilgili mevzuat hakkında
+aranabilir rehberler sunar. İçerikler `knowledge-base/` altındaki Markdown
+dosyalarında tutulur; arama başlık, açıklama ve içerik metnini kapsar. Rehberler
+uygulama içinde çevrim dışı olarak da görüntülenebilir.
+
 ## Get started
 
 Bağımlılıkları `npm install` ile yükleyin, ardından uygulamayı başlatın:

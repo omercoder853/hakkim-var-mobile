@@ -1,48 +1,32 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/colors';
-
-type FeaturedItem = {
-  key: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  description: string;
-};
-
-const FEATURED_ITEMS: FeaturedItem[] = [
-  {
-    key: 'knowledge-center',
-    icon: 'book-outline',
-    title: 'Bilgi Merkezi',
-    description: 'Tüketici hakları, iade, garanti ve daha fazlası.',
-  }
-];
 
 export function FeaturedSection() {
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Öne Çıkanlar</Text>
       <View style={styles.grid}>
-        {FEATURED_ITEMS.map((item) => (
-          <View key={item.key} style={styles.card}>
-            <View pointerEvents="none" style={styles.cornerAccent} />
-
-            <View style={styles.iconWrap}>
-              <Ionicons name={item.icon} size={26} color={Colors.active} />
-              <Text style={styles.cardTitle}>{item.title}</Text>
-            </View>
-
-            <View>
-              <View style={styles.bottomRow}>
-                <Text style={styles.cardDescription}>{item.description}</Text>
-                <View style={styles.arrowBadge}>
-                  <Ionicons name="arrow-forward" size={14} color="#FFFBF5" />
-                </View>
-              </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/knowledge-center')}
+          style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+          <View pointerEvents="none" style={styles.cornerAccent} />
+          <View style={styles.iconWrap}>
+            <Ionicons name="book-outline" size={26} color={Colors.active} />
+            <Text style={styles.cardTitle}>Bilgi Merkezi</Text>
+          </View>
+          <View style={styles.bottomRow}>
+            <Text style={styles.cardDescription}>
+              Tüketici hakları, iade, garanti ve daha fazlası.
+            </Text>
+            <View style={styles.arrowBadge}>
+              <Ionicons name="arrow-forward" size={14} color="#FFFBF5" />
             </View>
           </View>
-        ))}
+        </Pressable>
       </View>
     </View>
   );
@@ -77,6 +61,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 10,
     elevation: 2,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   cornerAccent: {
     position: 'absolute',

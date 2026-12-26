@@ -30,6 +30,7 @@ function RootNavigator() {
       <Stack.Protected guard={isAuthenticated}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="saved-legal-tips" />
+        <Stack.Screen name="knowledge-center" />
         <Stack.Screen name="chat" />
         <Stack.Screen name="case/[chatId]" />
       </Stack.Protected>
